@@ -189,6 +189,29 @@
 			overflow: hidden;
 		}
 
+		/* The current verse is the only h1 in the carousel, and Fomantic's
+		   `h1:first-child { margin-top: 0 }` / `h1:last-child` rules strip the
+		   .ayah-text margins the neighbour panes (divs) keep. Its line box
+		   therefore starts right at the pane's top edge, where overflow:hidden
+		   sliced the ascenders and high marks of the first line. Flex items
+		   already establish an independent formatting context, so dropping the
+		   clip here keeps the measured height and lets the glyphs overflow
+		   upward into the viewport's headroom instead. */
+		.ayah-pane {
+			overflow: visible;
+		}
+
+		/* Headroom for those ascenders/high marks (worst case measured over the
+		   whole Quran: ~22px above the line box at the 48px desktop size). The
+		   matching negative margin cancels the padding so the verse stays put,
+		   and content-box keeps the height syncHeight() writes equal to the
+		   pane's own offsetHeight. */
+		#ayah-viewport {
+			box-sizing: content-box;
+			padding-top: 24px;
+			margin-top: -24px;
+		}
+
 		/* The slide-in nudge transiently overflows horizontally; hide the
 		   overflow at the root so no scrollbar appears (and nothing else —
 		   e.g. the styled accordion's outline — gets clipped). */
