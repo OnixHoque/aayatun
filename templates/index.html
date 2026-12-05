@@ -345,7 +345,10 @@
         align-items: center;
         justify-content: space-between;
         gap: 12px;
-        margin: 1em 0;
+        /* A ui mini message's 1em margin is .89844rem; match it exactly so
+           every gap in the bottom stack is the same (this card is a .small
+           message, whose own 1em would be wider). */
+        margin: .89844rem 0;
         color: gray;
         text-decoration: none;
         -webkit-tap-highlight-color: transparent;

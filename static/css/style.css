@@ -261,7 +261,8 @@ html.dark-theme #tajweed-toggle-btn.tajweed-on .tint.icon { color: #9CC4FF; }
 	text-align: center;
 	opacity: .5;
 	font-size: 85%;
-	margin: -8px 0 12px;
+	/* The click hint follows it, so keep this gap tighter than a trailing one. */
+	margin: -8px 0 4px;
 }
 
 .mushaf-controls {
