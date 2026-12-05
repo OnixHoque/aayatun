@@ -11,6 +11,7 @@
 {% block head_extra %}
 <meta name="aayatun-read" content="page|{{ page_no }}|Page {{ page_no }} &middot; {{ surah_names|join(', ') }}">
 <meta name="aayatun-read-index" content="{{ read_index }}">
+{% if juz %}<meta name="aayatun-page-juz" content="{{ juz.juz }}|{{ juz.page }}|{{ juz.pages }}">{% endif %}
 <script>
 	// The printed line layout is now the default, so hide the table before
 	// first paint instead of showing it until DOMContentLoaded fits the lines.

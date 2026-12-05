@@ -339,6 +339,82 @@
         color: #64b5f6;
     }
 
+    /* Daily Juz notice: a message-style card rendered by juz-tracker.js */
+    #juz-notice {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        margin-top: 14px;
+        color: gray;
+        text-decoration: none;
+        -webkit-tap-highlight-color: transparent;
+    }
+
+    #juz-notice:hover,
+    #juz-notice:focus-visible {
+        box-shadow: 0 0 0 1px rgba(33, 133, 208, .45) inset, 0 0 0 0 transparent;
+    }
+
+    #juz-notice:focus-visible {
+        outline: 2px solid #2185d0;
+        outline-offset: 2px;
+    }
+
+    .juz-notice-copy {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+        min-width: 0;
+    }
+
+    .juz-notice-title {
+        font-weight: 700;
+        line-height: 1.35;
+    }
+
+    .juz-notice-sub {
+        font-size: 88%;
+        line-height: 1.35;
+        opacity: .72;
+    }
+
+    .juz-progress {
+        position: relative;
+        display: grid;
+        flex: 0 0 auto;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+    }
+
+    .juz-progress svg {
+        transform: rotate(-90deg);
+    }
+
+    .juz-progress-track {
+        stroke: rgba(0, 0, 0, .12);
+    }
+
+    .juz-progress-bar {
+        stroke: #4183C4;
+        transition: stroke-dashoffset .3s ease;
+    }
+
+    .juz-progress-text {
+        position: absolute;
+        color: rgba(0, 0, 0, .62);
+        font-size: 10px;
+        font-weight: 700;
+        line-height: 1;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .juz-progress-bar {
+            transition: none;
+        }
+    }
+
     /* "or" divider: vertical between columns on tablet+, horizontal when stacked */
     #home-or-v,
     #home-or-h {
@@ -449,6 +525,20 @@
 			</div>
 			<div id="recent-list"></div>
 		</div>
+
+		<a id="juz-notice" class="ui small message juz-notice" href="#" style="display: none">
+			<span class="juz-notice-copy">
+				<span class="juz-notice-title" id="juz-notice-title">Start reading today&rsquo;s Juz</span>
+				<span class="juz-notice-sub" id="juz-notice-sub"></span>
+			</span>
+			<span class="juz-progress" id="juz-progress" aria-hidden="true" style="display: none">
+				<svg viewBox="0 0 44 44" width="44" height="44" focusable="false" aria-hidden="true">
+					<circle class="juz-progress-track" cx="22" cy="22" r="18" fill="none" stroke-width="4"></circle>
+					<circle class="juz-progress-bar" id="juz-ring-bar" cx="22" cy="22" r="18" fill="none" stroke-width="4" stroke-linecap="round"></circle>
+				</svg>
+				<span class="juz-progress-text" id="juz-progress-text"></span>
+			</span>
+		</a>
 
 	</div>
 
