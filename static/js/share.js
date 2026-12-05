@@ -1036,7 +1036,7 @@
 		if (!navigator.share) return copyText(payload.text, btn);
 		var attempt;
 		try {
-			attempt = navigator.share({ title: payload.title, text: payload.text });
+			attempt = navigator.share({ title: payload.title, text: payload.text, url: payload.url });
 		} catch (e) {
 			return copyText(payload.text, btn);
 		}
@@ -1069,7 +1069,7 @@
 		var attempt;
 		try {
 			attempt = navigator.share({
-				title: payload.title, text: payload.text, files: [file]
+				title: payload.title, text: payload.text, url: payload.url, files: [file]
 			});
 		} catch (e) {
 			return textShare(payload, btn);

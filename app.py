@@ -234,6 +234,110 @@ def details(surah, verse):
 		surah_themes=lib.get_surah_themes(surah), verse_quiz=lib.quiz_bank_verse_available(surah, verse),
 		quiz_bank=lib.quiz_bank_bitset())))
 
+
+@app.route('/og/verse/<int:surah>/<int:verse>.png', strict_slashes=False)
+def verse_og_image(surah, verse):
+	details = lib.get_verse_core(surah, verse)
+	if details is None:
+		return ('Not found', 404)
+	from io import BytesIO
+	from PIL import Image, ImageDraw, ImageFont
+
+	W, H = 1200, 630
+	bg = (250, 250, 248)
+	ink = (31, 31, 31)
+	muted = (102, 102, 102)
+	brand = (65, 131, 196)
+	img = Image.new('RGB', (W, H), bg)
+	d = ImageDraw.Draw(img)
+
+	def load_font(path, size):
+		try:
+			return ImageFont.truetype(path, size)
+		except Exception:
+			return ImageFont.load_default()
+
+	font_dir = os.path.join(app.static_folder, 'fonts')
+	title_font = load_font(os.path.join(font_dir, 'merriweather-700-latin.woff2'), 44)
+	ar_font = load_font(os.path.join(font_dir, 'ScheherazadeNew-Regular.ttf'), 64)
+	body_font = load_font('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 30)
+	small_font = load_font('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf', 24)
+
+	pad = 72
+	x = pad
+	y = 56
+
+	# title
+	ref = str(details.get('surah_name', '')).replace('_', ' ').strip() + ' ' + str(surah) + ':' + str(verse)
+	d.text((x, y), ref, font=title_font, fill=brand)
+	y += 72
+
+	# Arabic (wrapped RTL)
+	arabic = (details.get('ayah') or '').strip()
+	max_w = W - pad * 2
+	words = arabic.split()
+	lines = []
+	line = ''
+	for w in words:
+		test = (line + ' ' + w).strip()
+		bbox = d.textbbox((0, 0), test, font=ar_font, direction='rtl', language='ar')
+		if bbox[2] - bbox[0] <= max_w or not line:
+			line = test
+		else:
+			lines.append(line)
+			line = w
+	if line:
+		lines.append(line)
+	max_ar_lines = 3
+	if len(lines) > max_ar_lines:
+		lines = lines[:max_ar_lines]
+		lines[-1] = lines[-1] + ' …'
+	for ln in lines:
+		bbox = d.textbbox((0, 0), ln, font=ar_font, direction='rtl', language='ar')
+		lw = bbox[2] - bbox[0]
+		d.text((W - pad - lw, y), ln, font=ar_font, fill=ink, direction='rtl', language='ar')
+		y += 82
+	y += 10
+
+	# translation
+	trans = (details.get('translation') or '').strip()
+	t_words = trans.split()
+	t_lines = []
+	line = ''
+	for w in t_words:
+		test = (line + ' ' + w).strip()
+		bbox = d.textbbox((0, 0), test, font=body_font)
+		if bbox[2] - bbox[0] <= max_w or not line:
+			line = test
+		else:
+			t_lines.append(line)
+			line = w
+	if line:
+		t_lines.append(line)
+	max_t_lines = 4
+	if len(t_lines) > max_t_lines:
+		t_lines = t_lines[:max_t_lines]
+		t_lines[-1] = t_lines[-1].rstrip(' .') + '…'
+	for ln in t_lines:
+		d.text((x, y), ln, font=body_font, fill=muted)
+		y += 42
+		if y > H - 100:
+			break
+
+	# footer
+	d.line([(pad, H - 72), (W - pad, H - 72)], fill=(220, 220, 220), width=1)
+	d.text((pad, H - 56), 'aayatun.com', font=small_font, fill=brand)
+	ref_url = 'aayatun.com/' + str(surah) + '/' + str(verse)
+	bbox = d.textbbox((0, 0), ref_url, font=small_font)
+	d.text((W - pad - (bbox[2] - bbox[0]), H - 56), ref_url, font=small_font, fill=(140, 140, 140))
+
+	buf = BytesIO()
+	img.save(buf, format='PNG', optimize=True)
+	buf.seek(0)
+	resp = app.response_class(buf.read(), mimetype='image/png')
+	resp.headers['Cache-Control'] = 'public, max-age=86400'
+	return resp
+
 # Lightweight payload used by next/prev navigation. Only the parts that change
 # on screen are sent; accordion sections are fetched on demand.
 @app.route('/api/v1/verse/<int:surah>/<int:verse>', strict_slashes=False)

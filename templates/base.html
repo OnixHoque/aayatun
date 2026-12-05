@@ -140,12 +140,12 @@
   <meta property="og:type" content="{% block og_type %}website{% endblock %}">
   <meta property="og:title" content="{% block og_title %}{{ self.title()|trim }}{% endblock %}">
   <meta property="og:description" content="{% block og_description %}Read the Quran with translation, tafsir and the mushaf on Aayatun.{% endblock %}">
-  <meta property="og:url" content="{{ request.url }}">
-  <meta property="og:image" content="{{ url_for('static', filename='images/icon-512.png', _external=True) }}">
-  <meta name="twitter:card" content="summary">
+  <meta property="og:url" content="{% block og_url %}{{ request.url }}{% endblock %}">
+  <meta property="og:image" content="{% block og_image %}{{ url_for('static', filename='images/icon-512.png', _external=True) }}{% endblock %}">
+  <meta name="twitter:card" content="{% block twitter_card %}summary{% endblock %}">
   <meta name="twitter:title" content="{{ self.og_title()|trim }}">
   <meta name="twitter:description" content="{{ self.og_description()|trim }}">
-  <meta name="twitter:image" content="{{ url_for('static', filename='images/icon-512.png', _external=True) }}">
+  <meta name="twitter:image" content="{{ self.og_image()|trim }}">
 </head>
 <body onload="hideLoading()" onbeforeunload="showLoading()">
   {% block start %} {% endblock start %}
