@@ -420,14 +420,9 @@
         transition: stroke-dashoffset .3s ease;
     }
 
-    /* Mild glow, matching the prayer-time progress ring. drop-shadow is not
-       additive, so the light theme uses a softer tint (a strong blue shadow reads
-       dark on white) while the dark theme keeps the brighter glow. */
+    /* Mild glow, matching the prayer-time progress ring. */
     @supports (color: color-mix(in srgb, white 8%, transparent)) {
         .juz-progress-bar {
-            filter: drop-shadow(0 0 .14rem color-mix(in srgb, currentColor 22%, transparent));
-        }
-        html.dark-theme .juz-progress-bar {
             filter: drop-shadow(0 0 .2rem color-mix(in srgb, currentColor 55%, transparent));
         }
     }
