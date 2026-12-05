@@ -345,13 +345,20 @@
         align-items: center;
         justify-content: space-between;
         gap: 12px;
-        /* A ui mini message's 1em margin is .89844rem; match it exactly so
-           every gap in the bottom stack is the same (this card is a .small
-           message, whose own 1em would be wider). */
-        margin: .89844rem 0;
+        /* A ui mini message's 1em margin is .89844rem, so the stack gaps are
+           two of those (25.17px); use a quarter of it here (and below) to
+           tighten every gap to 25% while keeping them equal. */
+        margin: .22461rem 0;
         color: gray;
         text-decoration: none;
         -webkit-tap-highlight-color: transparent;
+    }
+
+    /* The rest of the bottom notice stack uses the same quarter margin, so
+       every gap between the three boxes is ~6.29px (25% of the old 25.17px). */
+    #suggestion,
+    #install-banner {
+        margin: .22461rem 0;
     }
 
     #juz-notice:hover,
