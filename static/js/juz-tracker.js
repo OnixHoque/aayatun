@@ -181,6 +181,7 @@
 		if (text) text.textContent = k + '/' + total;
 	}
 
+	/*
 	// Completing the day's Juz replaces the ring with a tiny party popper:
 	// the cone points top right and a thin stream of confetti/ribbon bits
 	// keeps looping out of it. The pieces are built once, so re-renders
@@ -207,6 +208,7 @@
 		}
 		el.style.display = 'block';
 	}
+	*/
 
 	function renderNotice()
 	{
@@ -232,7 +234,7 @@
 		var ring = document.getElementById('juz-progress');
 		var ringBar = document.getElementById('juz-ring-bar');
 		var ringText = document.getElementById('juz-progress-text');
-		var done = document.getElementById('juz-done');
+		// var done = document.getElementById('juz-done'); // confetti disabled
 		var state = readState();
 		var origin = window.location.origin || '';
 		var href;
@@ -242,25 +244,23 @@
 			if (sub) sub.textContent = 'Juz ' + n + ' begins on page ' + start + '. Tap to begin.';
 			href = origin + '/page/' + start + '?juz=' + n + '&day=' + todayInt();
 			if (ring) ring.style.display = 'none';
-			if (done) done.style.display = 'none';
+			// if (done) done.style.display = 'none';
 		} else {
 			var k = countBits(state.b, total);
 			if (k > total) k = total;
 			if (k >= total) {
 				if (title) title.textContent = 'Great job! You completed Juz ' + n + ' today';
-				if (sub) sub.textContent = 'All ' + total + ' pages read — tap to revisit.';
+				if (sub) sub.textContent = total + ' of ' + total + ' pages read — tap to revisit.';
 				href = origin + '/page/' + start;
-				if (ring) ring.style.display = 'none';
-				showConfetti(done);
 			} else {
 				var resume = firstUnread(state.b, total) || 1;
 				if (title) title.textContent = 'Great! You started Juz ' + n + ' today';
 				if (sub) sub.textContent = k + ' of ' + total + ' pages read — tap to resume reading.';
 				href = origin + '/page/' + (start + resume - 1);
-				if (ring) ring.style.display = 'grid';
-				if (done) done.style.display = 'none';
-				setRing(ringBar, ringText, k, total);
 			}
+			if (ring) ring.style.display = 'grid';
+			// if (done) done.style.display = 'none';
+			setRing(ringBar, ringText, k, total);
 		}
 
 		el.setAttribute('href', href);

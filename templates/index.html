@@ -352,12 +352,13 @@
         color: gray;
         text-decoration: none;
         -webkit-tap-highlight-color: transparent;
-        /* Tiny completion confetti; the dark card swaps to brighter hues. */
+        /* Confetti disabled for now (kept commented below).
         --juz-confetti-1: #e0a92e;
         --juz-confetti-2: #d95d7a;
         --juz-confetti-3: #3fa66b;
         --juz-confetti-4: #4b8fd6;
         --juz-cone: #c2703e;
+        */
     }
 
     /* The rest of the bottom notice stack uses the same quarter margin, so
@@ -434,9 +435,10 @@
         line-height: 1;
     }
 
-    /* Completion: a tiny party popper replaces the ring and its 20/20
+    /* Confetti disabled for now (looked unprofessional); ring shows N/N instead.
+       Completion: a tiny party popper replaces the ring and its 20/20
        readout. The kraft cone sits bottom-left and points top right; a thin
-       stream of confetti and ribbon bits keeps flowing out and fading. */
+       stream of confetti and ribbon bits keeps flowing out and fading.
     .juz-done {
         position: relative;
         flex: 0 0 auto;
@@ -454,13 +456,13 @@
         border-left: 4px solid transparent;
         border-right: 4px solid transparent;
         border-bottom: 13px solid var(--juz-cone, #c2703e);
-        transform: rotate(225deg); /* tip bottom-left, mouth top-right */
+        transform: rotate(225deg); // tip bottom-left, mouth top-right
     }
 
     .juz-done i {
         position: absolute;
         left: 17px;
-        top: 27px; /* just outside the cone's mouth */
+        top: 27px; // just outside the cone's mouth
         width: 4px;
         height: 4px;
         border-radius: 1px;
@@ -470,7 +472,7 @@
         animation-delay: var(--d, 0s);
     }
 
-    /* Streamers are thin strips rather than square bits. */
+    // Streamers are thin strips rather than square bits.
     .juz-done i.ribbon {
         width: 3px;
         height: 9px;
@@ -490,15 +492,17 @@
                 scale(.55) rotate(var(--r));
         }
     }
-
+    */
     /* base.html turns every .message into a dark card in this theme */
     html.dark-theme #juz-notice {
         color: rgba(255, 255, 255, .74);
+        /* Confetti disabled for now.
         --juz-confetti-1: #ffd166;
         --juz-confetti-2: #ff8fa3;
         --juz-confetti-3: #63d68f;
         --juz-confetti-4: #9CC4FF;
         --juz-cone: #d08a5a;
+        */
     }
 
     html.dark-theme #juz-notice:hover,
@@ -528,12 +532,13 @@
             transition: none;
         }
 
-        /* No stream: the pieces sit still just beyond the cone. */
+        /* Confetti disabled for now.
         .juz-done i {
             animation: none;
             opacity: 1;
             transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--r));
         }
+        */
     }
 
     /* "or" divider: vertical between columns on tablet+, horizontal when stacked */
@@ -1234,9 +1239,11 @@ document.addEventListener('DOMContentLoaded', function () {
 				</svg>
 				<span class="juz-progress-text" id="juz-progress-text"></span>
 			</span>
+			{# Confetti disabled for now (looked unprofessional); ring shows N/N instead.
 			<span class="juz-done" id="juz-done" aria-hidden="true" style="display: none">
 				<span class="juz-popper"></span>
 			</span>
+			#}
 		</a>
 
 </div>
