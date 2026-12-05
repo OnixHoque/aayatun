@@ -409,6 +409,32 @@
         line-height: 1;
     }
 
+    /* base.html turns every .message into a dark card in this theme */
+    html.dark-theme #juz-notice {
+        color: rgba(255, 255, 255, .74);
+    }
+
+    html.dark-theme #juz-notice:hover,
+    html.dark-theme #juz-notice:focus-visible {
+        box-shadow: 0 0 0 1px rgba(156, 196, 255, .45) inset, 0 0 0 0 transparent;
+    }
+
+    html.dark-theme #juz-notice:focus-visible {
+        outline-color: #9CC4FF;
+    }
+
+    html.dark-theme .juz-progress-track {
+        stroke: rgba(255, 255, 255, .2);
+    }
+
+    html.dark-theme .juz-progress-bar {
+        stroke: #9CC4FF;
+    }
+
+    html.dark-theme .juz-progress-text {
+        color: rgba(255, 255, 255, .82);
+    }
+
     @media (prefers-reduced-motion: reduce) {
         .juz-progress-bar {
             transition: none;
