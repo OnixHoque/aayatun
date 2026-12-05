@@ -345,7 +345,7 @@
         align-items: center;
         justify-content: space-between;
         gap: 12px;
-        margin-top: 14px;
+        margin: 1em 0;
         color: gray;
         text-decoration: none;
         -webkit-tap-highlight-color: transparent;
@@ -390,6 +390,7 @@
 
     .juz-progress svg {
         transform: rotate(-90deg);
+        overflow: visible;
     }
 
     .juz-progress-track {
@@ -398,7 +399,15 @@
 
     .juz-progress-bar {
         stroke: #4183C4;
+        color: #4183C4;
         transition: stroke-dashoffset .3s ease;
+    }
+
+    /* Mild glow, matching the prayer-time progress ring. */
+    @supports (color: color-mix(in srgb, white 8%, transparent)) {
+        .juz-progress-bar {
+            filter: drop-shadow(0 0 .2rem color-mix(in srgb, currentColor 55%, transparent));
+        }
     }
 
     .juz-progress-text {
@@ -429,6 +438,7 @@
 
     html.dark-theme .juz-progress-bar {
         stroke: #9CC4FF;
+        color: #9CC4FF;
     }
 
     html.dark-theme .juz-progress-text {
@@ -551,20 +561,6 @@
 			</div>
 			<div id="recent-list"></div>
 		</div>
-
-		<a id="juz-notice" class="ui small message juz-notice" href="#" style="display: none">
-			<span class="juz-notice-copy">
-				<span class="juz-notice-title" id="juz-notice-title">Start reading today&rsquo;s Juz</span>
-				<span class="juz-notice-sub" id="juz-notice-sub"></span>
-			</span>
-			<span class="juz-progress" id="juz-progress" aria-hidden="true" style="display: none">
-				<svg viewBox="0 0 44 44" width="44" height="44" focusable="false" aria-hidden="true">
-					<circle class="juz-progress-track" cx="22" cy="22" r="18" fill="none" stroke-width="4"></circle>
-					<circle class="juz-progress-bar" id="juz-ring-bar" cx="22" cy="22" r="18" fill="none" stroke-width="4" stroke-linecap="round"></circle>
-				</svg>
-				<span class="juz-progress-text" id="juz-progress-text"></span>
-			</span>
-		</a>
 
 	</div>
 
@@ -1139,7 +1135,21 @@ document.addEventListener('DOMContentLoaded', function () {
 		  <p id="suggestionNight" style="display: none;">It is sunnah to read <a href="/arabic/67">Surah Mulk</a> and <a href="/2/285">the last two verses of Surah Baqarah</a> before going to sleep.</p>
 		</div>
 
-
+		{# Last child of this column-reverse stack, so it sits above the
+		   Suggested Reading box and the whole group hugs the bottom. #}
+		<a id="juz-notice" class="ui small message juz-notice" href="#" style="display: none">
+			<span class="juz-notice-copy">
+				<span class="juz-notice-title" id="juz-notice-title">Start reading today&rsquo;s Juz</span>
+				<span class="juz-notice-sub" id="juz-notice-sub"></span>
+			</span>
+			<span class="juz-progress" id="juz-progress" aria-hidden="true" style="display: none">
+				<svg viewBox="0 0 44 44" width="44" height="44" focusable="false" aria-hidden="true">
+					<circle class="juz-progress-track" cx="22" cy="22" r="18" fill="none" stroke-width="4"></circle>
+					<circle class="juz-progress-bar" id="juz-ring-bar" cx="22" cy="22" r="18" fill="none" stroke-width="4" stroke-linecap="round"></circle>
+				</svg>
+				<span class="juz-progress-text" id="juz-progress-text"></span>
+			</span>
+		</a>
 
 </div>
 <div class="app-footer-spacer" aria-hidden="true"></div>
