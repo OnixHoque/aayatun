@@ -99,9 +99,10 @@
 	}
 
 	function verseText(o) {
-		return shortName(o.name) + ' ' + o.surah + ':' + o.verse + '\n\n' +
-			(o.translation || '').trim() + '\n\nRead on Aayatun: ' + o.url +
-			'\n' + HASHTAG;
+		var text = shortName(o.name) + ' ' + o.surah + ':' + o.verse + '\n\n' +
+			(o.translation || '').trim() + '\n\nRead on Aayatun: ' + o.url;
+		if (o.reel_url) text += '\nWatch as Aayatun Reel: ' + o.reel_url;
+		return text + '\n' + HASHTAG;
 	}
 
 	function surahText(o) {
@@ -145,6 +146,7 @@
 
 	function versePayload(v) {
 		var url = pageUrl('/' + v.surah + '/' + v.verse);
+		var reelUrl = pageUrl('/reel/' + v.surah + '/' + v.verse);
 		return {
 			kind: 'verse',
 			card: 'verse',
@@ -152,7 +154,7 @@
 			title: 'Aayatun — ' + shortName(v.name) + ' ' + v.surah + ':' + v.verse,
 			text: verseText({
 				name: v.name, surah: v.surah, verse: v.verse,
-				translation: v.translation, url: url
+				translation: v.translation, url: url, reel_url: reelUrl
 			}),
 			url: url,
 			surah: v.surah, verse: v.verse, name: v.name,
