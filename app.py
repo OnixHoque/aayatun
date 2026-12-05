@@ -130,7 +130,8 @@ def sw():
 def index():
 	i, j = random.choice(RUKU_LIST)
 	return render_template('index.html', surahs=getVerseMaps(), rand_surah=(i, j),
-		page_bounds=lib.get_page_bounds(), surah_starts=lib.surah_starts())
+		page_bounds=lib.get_page_bounds(), surah_starts=lib.surah_starts(),
+		juz_pages=lib.get_juz_pages())
 
 @app.route('/map')
 def reading_map():
@@ -413,7 +414,8 @@ def mushaf_page(page_no):
 		lines=lib.get_mushaf_lines(page_no), page_range=page_range,
 		overview=lib.get_page_overview(page_no), share_card=share_card,
 		share_more=data['count'] > 5, read_index=read_index,
-		verse_count=data['count'], prev=data['prev'], nxt=data['next']))
+		verse_count=data['count'], prev=data['prev'], nxt=data['next'],
+		juz=lib.get_page_juz(page_no)))
 	# The page is static and the swipe handler prefetches its two neighbours,
 	# so a short private cache makes the next/previous turn instant instead of
 	# waiting for another server round trip.

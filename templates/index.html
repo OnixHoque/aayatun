@@ -5,6 +5,7 @@
 {% block js %}
 <script>window.AAYATUN_PAGE_BOUNDS = {{ page_bounds|tojson }};</script>
 <script>window.AAYATUN_SURAH_STARTS = {{ surah_starts|tojson }};</script>
+<script>window.AAYATUN_JUZ_PAGES = {{ juz_pages|tojson }};</script>
 {% endblock %}
 
 {% block start %}
@@ -421,6 +422,7 @@
 							<div class="menu">
 								<div class="item active selected" data-value="verse">verse</div>
 								<div class="item" data-value="page">page</div>
+								<div class="item" data-value="juz">juz</div>
 							</div>
 						</div>
 					</div>
@@ -528,7 +530,7 @@ document.addEventListener('DOMContentLoaded', function () {
 		});
 	})();
 	$('#surah').dropdown('setting', 'onChange', function () {
-		if (!isJumpToPage()) updateVerse();
+		if (jumpMode() === 'verse') updateVerse();
 	});
 	$('#jumpmode').dropdown('setting', 'onChange', updateJumpMode);
 	updateJumpMode();
@@ -537,9 +539,18 @@ document.addEventListener('DOMContentLoaded', function () {
 		var s = $('#surah').find(":selected").attr('value');
 		var v = $('#verse').find(":selected").attr('value');
 		var base_url = window.location.origin;
-		var url = isJumpToPage()
-			? base_url + '/page/' + v
-			: base_url + '/' + s + '/' + v;
+		var mode = jumpMode();
+		var url;
+		if (mode === 'juz') {
+			// Juz N opens the printed page where that juz starts.
+			var pages = Array.isArray(window.AAYATUN_JUZ_PAGES) ? window.AAYATUN_JUZ_PAGES : [];
+			var start = pages[(parseInt(v, 10) || 1) - 1] || 1;
+			url = base_url + '/page/' + start;
+		} else if (mode === 'page') {
+			url = base_url + '/page/' + v;
+		} else {
+			url = base_url + '/' + s + '/' + v;
+		}
 		if (window.AayatunNav) window.AayatunNav.go(url, true);
 		else {
 			if (window.showLoading) { window.showLoading(); }
@@ -619,9 +630,19 @@ document.addEventListener('DOMContentLoaded', function () {
 		}
 	})
 
+	function jumpMode()
+	{
+		return $('#jumpmode').dropdown('get value');
+	}
+
 	function isJumpToPage()
 	{
-		return $('#jumpmode').dropdown('get value') === 'page';
+		return jumpMode() === 'page';
+	}
+
+	function isJumpToJuz()
+	{
+		return jumpMode() === 'juz';
 	}
 
 	function fillVerseOptions()
@@ -647,31 +668,43 @@ document.addEventListener('DOMContentLoaded', function () {
 		$('#verse').dropdown('set selected', '1');
 	}
 
+	function fillJuzOptions()
+	{
+		$('#verse').dropdown('clear');
+		$('#verse option').remove();
+		for (var i = 1; i <= 30; i++) {
+		  $('#verse').append(new Option(i, i));
+		}
+		$('#verse').dropdown('refresh');
+		$('#verse').dropdown('set selected', '1');
+	}
+
 	function updateVerse()
 	{
 		if (isJumpToPage()) fillPageOptions();
+		else if (isJumpToJuz()) fillJuzOptions();
 		else fillVerseOptions();
 	}
 
 	function updateJumpMode()
 	{
 		updateVerse();
-		// A mushaf page isn't tied to a surah, so the surah picker is
-		// meaningless (and misleading) while jumping to a page.
-		var pageMode = isJumpToPage();
-		$('#surah').prop('disabled', pageMode);
+		// A mushaf page or a juz isn't tied to a surah, so the surah picker
+		// is meaningless (and misleading) while jumping to either one.
+		var numberMode = isJumpToPage() || isJumpToJuz();
+		$('#surah').prop('disabled', numberMode);
 		$('#surah').parent('.ui.dropdown')
-			.toggleClass('disabled', pageMode)
-			.attr('aria-disabled', pageMode ? 'true' : 'false');
+			.toggleClass('disabled', numberMode)
+			.attr('aria-disabled', numberMode ? 'true' : 'false');
 		// The whole-surah reading buttons need a surah too, so they are not
-		// usable while the picker is parked on "page".
+		// usable while the picker is parked on "page" or "juz".
 		var whole = $('#whole-surah-row');
-		whole.toggleClass('is-disabled', pageMode)
-			.attr('aria-disabled', pageMode ? 'true' : 'false')
-			.find('button').prop('disabled', pageMode);
-		whole.prev('.home-section-label').toggleClass('is-disabled', pageMode);
+		whole.toggleClass('is-disabled', numberMode)
+			.attr('aria-disabled', numberMode ? 'true' : 'false')
+			.find('button').prop('disabled', numberMode);
+		whole.prev('.home-section-label').toggleClass('is-disabled', numberMode);
 		// The "or" separator belongs to the same choice — dim it too.
-		$('#home-or-v, #home-or-h').toggleClass('is-disabled', pageMode);
+		$('#home-or-v, #home-or-h').toggleClass('is-disabled', numberMode);
 	}
 
 

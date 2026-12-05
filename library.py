@@ -1187,6 +1187,65 @@ def get_page_bounds():
 	return tuple(bounds)
 
 
+# First verse of each of the 30 juz (the standard Madani division). The
+# start *page* is looked up from db/qcf_verses.json so the Juz pages stay
+# in step with the V2 page membership used by the rest of the app.
+JUZ_START_VERSES = (
+	(1, 1), (2, 142), (2, 253), (3, 93), (4, 24), (4, 148),
+	(5, 82), (6, 111), (7, 88), (8, 41), (9, 93), (11, 6),
+	(12, 53), (15, 1), (17, 1), (18, 75), (21, 1), (23, 1),
+	(25, 21), (27, 56), (29, 46), (33, 31), (36, 28), (39, 32),
+	(41, 47), (46, 1), (51, 31), (58, 1), (67, 1), (78, 1),
+)
+
+
+@lru_cache(maxsize=1)
+def get_juz_pages():
+	"""Mushaf page where each of the 30 juz starts (30 entries).
+
+	A juz can begin mid-page, so its start page is the page containing its
+	first verse. That is the canonical Madani Juz page table (1, 22, 42, 62,
+	82, 102, 121, ... 582); pages between one start and the next belong to
+	that juz.
+	"""
+	_qcf_load_cache()
+	pages = []
+	for s, v in JUZ_START_VERSES:
+		entry = qcf_mem.get((s, v))
+		if not entry:
+			return ()
+		pages.append(entry[0])
+	if (not pages or pages[0] != 1
+			or any(b <= a for a, b in zip(pages, pages[1:]))):
+		return ()
+	return tuple(pages)
+
+
+def get_page_juz(page):
+	"""Juz number and position of one mushaf page.
+
+	Returns {'juz': n, 'page': i, 'pages': j} where i is this page's
+	position within juz n (1-based) and j is the number of pages in it,
+	or None when the juz table is unavailable. The page where a juz starts
+	belongs to that juz even when the juz begins part-way down it.
+	"""
+	if not (1 <= page <= 604):
+		return None
+	pages = get_juz_pages()
+	if not pages:
+		return None
+	lo, hi = 0, len(pages) - 1
+	while lo < hi:
+		mid = (lo + hi + 1) // 2
+		if pages[mid] <= page:
+			lo = mid
+		else:
+			hi = mid - 1
+	start = pages[lo]
+	end = pages[lo + 1] if lo + 1 < len(pages) else 605
+	return {'juz': lo + 1, 'page': page - start + 1, 'pages': end - start}
+
+
 @lru_cache(maxsize=1)
 def get_ayah_themes():
 	"""Theme palette and a 6,236-entry verse -> theme id array for the map.

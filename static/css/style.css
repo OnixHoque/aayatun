@@ -257,6 +257,13 @@ html.dark-theme #tajweed-toggle-btn.tajweed-on .tint.icon { color: #9CC4FF; }
 	margin: -6px 0 12px;
 }
 
+.mushaf-page-juz {
+	text-align: center;
+	opacity: .5;
+	font-size: 85%;
+	margin: -8px 0 12px;
+}
+
 .mushaf-controls {
 	display: flex;
 	justify-content: flex-end;

@@ -64,6 +64,7 @@
 	<p class="page-subtitle page-subtitle-lg">Madani Mushaf Page {{ page_no }}</p>
 	<p class="page-hint" id="mushaf-page-hint">Click on the left column (surah:verse) to open verse details for the corresponding verse.</p>
 	<p class="mushaf-page-surahs">{% for g in groups %}{{ g.name }} {% if g.rows[0].verse == g.rows[-1].verse %}{{ g.rows[0].verse }}{% else %}{{ g.rows[0].verse }}-{{ g.rows[-1].verse }}{% endif %}{% if not loop.last %} &middot; {% endif %}{% endfor %}</p>
+	{% if juz %}<p class="mushaf-page-juz">Juz {{ juz.juz }}: (Page {{ juz.page }} of {{ juz.pages }})</p>{% endif %}
 
 	{% if overview %}
 	<div class="ui fluid styled accordion" id="page-overview" style="text-align: left;">
