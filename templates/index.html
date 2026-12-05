@@ -357,6 +357,7 @@
         --juz-confetti-2: #d95d7a;
         --juz-confetti-3: #3fa66b;
         --juz-confetti-4: #4b8fd6;
+        --juz-cone: #c2703e;
     }
 
     /* The rest of the bottom notice stack uses the same quarter margin, so
@@ -433,8 +434,9 @@
         line-height: 1;
     }
 
-    /* Completion: a 12-piece burst replaces the ring and its 20/20 readout.
-       The pieces fly out once (~650 ms) and stay scattered at rest. */
+    /* Completion: a tiny party popper replaces the ring and its 20/20
+       readout. The kraft cone sits bottom-left and points top right; a thin
+       stream of confetti and ribbon bits keeps flowing out and fading. */
     .juz-done {
         position: relative;
         flex: 0 0 auto;
@@ -443,25 +445,49 @@
         overflow: visible;
     }
 
-    .juz-done i {
+    .juz-popper {
         position: absolute;
-        left: 50%;
-        top: 50%;
-        width: 5px;
-        height: 8px;
-        margin: -4px 0 0 -2.5px;
-        border-radius: 1px;
-        background: var(--c);
-        animation: juz-confetti 650ms cubic-bezier(.2, .7, .3, 1) both;
-        animation-delay: var(--d, 0ms);
+        left: 8px;
+        bottom: 6px;
+        width: 0;
+        height: 0;
+        border-left: 4px solid transparent;
+        border-right: 4px solid transparent;
+        border-bottom: 13px solid var(--juz-cone, #c2703e);
+        transform: rotate(225deg); /* tip bottom-left, mouth top-right */
     }
 
-    @keyframes juz-confetti {
-        from { opacity: 0; transform: translate(-50%, -50%) scale(.3) rotate(0); }
-        25% { opacity: 1; }
-        to {
-            opacity: 1;
-            transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--r));
+    .juz-done i {
+        position: absolute;
+        left: 17px;
+        top: 27px; /* just outside the cone's mouth */
+        width: 4px;
+        height: 4px;
+        border-radius: 1px;
+        background: var(--c);
+        opacity: 0;
+        animation: juz-confetti-flow var(--t, 1.8s) cubic-bezier(.15, .6, .35, 1) infinite;
+        animation-delay: var(--d, 0s);
+    }
+
+    /* Streamers are thin strips rather than square bits. */
+    .juz-done i.ribbon {
+        width: 3px;
+        height: 9px;
+        border-radius: 2px;
+    }
+
+    @keyframes juz-confetti-flow {
+        0% {
+            opacity: 0;
+            transform: translate(-50%, -50%) scale(.4) rotate(0);
+        }
+        12% { opacity: 1; }
+        75% { opacity: .85; }
+        100% {
+            opacity: 0;
+            transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y)))
+                scale(.55) rotate(var(--r));
         }
     }
 
@@ -472,6 +498,7 @@
         --juz-confetti-2: #ff8fa3;
         --juz-confetti-3: #63d68f;
         --juz-confetti-4: #9CC4FF;
+        --juz-cone: #d08a5a;
     }
 
     html.dark-theme #juz-notice:hover,
@@ -501,7 +528,7 @@
             transition: none;
         }
 
-        /* No burst: the confetti appears already scattered. */
+        /* No stream: the pieces sit still just beyond the cone. */
         .juz-done i {
             animation: none;
             opacity: 1;
@@ -1207,7 +1234,9 @@ document.addEventListener('DOMContentLoaded', function () {
 				</svg>
 				<span class="juz-progress-text" id="juz-progress-text"></span>
 			</span>
-			<span class="juz-done" id="juz-done" aria-hidden="true" style="display: none"></span>
+			<span class="juz-done" id="juz-done" aria-hidden="true" style="display: none">
+				<span class="juz-popper"></span>
+			</span>
 		</a>
 
 </div>

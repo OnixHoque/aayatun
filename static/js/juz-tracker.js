@@ -181,22 +181,25 @@
 		if (text) text.textContent = k + '/' + total;
 	}
 
-	// Completing the day's Juz replaces the ring with a tiny 12-piece burst.
-	// The pieces are built once and then stay scattered, so re-renders
-	// (pageshow, storage, visibilitychange) never replay the animation.
+	// Completing the day's Juz replaces the ring with a tiny party popper:
+	// the cone points top right and a thin stream of confetti/ribbon bits
+	// keeps looping out of it. The pieces are built once, so re-renders
+	// (pageshow, storage, visibilitychange) never restart the stream.
 	function showConfetti(el)
 	{
 		if (!el) return;
 		if (el.dataset.ready !== '1') {
-			var pieces = 12;
+			var pieces = 9;
 			for (var i = 0; i < pieces; i++) {
 				var p = document.createElement('i');
-				var angle = (i / pieces) * Math.PI * 2 + (i % 3) * 0.18;
-				var dist = 13 + (i % 4) * 3;
+				if (i % 3 === 1) p.className = 'ribbon';
+				var angle = -0.3 - (i % 4) * 0.22;   // fan between right and up
+				var dist = 14 + (i % 5) * 3;
 				p.style.setProperty('--x', (Math.cos(angle) * dist).toFixed(1) + 'px');
 				p.style.setProperty('--y', (Math.sin(angle) * dist).toFixed(1) + 'px');
-				p.style.setProperty('--r', ((i * 53) % 180 - 90) + 'deg');
-				p.style.setProperty('--d', ((i % 3) * 25) + 'ms');
+				p.style.setProperty('--r', ((i * 73) % 240 - 120) + 'deg');
+				p.style.setProperty('--d', (i * 0.19).toFixed(2) + 's');
+				p.style.setProperty('--t', (1.6 + (i % 3) * 0.2).toFixed(2) + 's');
 				p.style.setProperty('--c', 'var(--juz-confetti-' + (i % 4 + 1) + ')');
 				el.appendChild(p);
 			}
