@@ -352,6 +352,11 @@
         color: gray;
         text-decoration: none;
         -webkit-tap-highlight-color: transparent;
+        /* Tiny completion confetti; the dark card swaps to brighter hues. */
+        --juz-confetti-1: #e0a92e;
+        --juz-confetti-2: #d95d7a;
+        --juz-confetti-3: #3fa66b;
+        --juz-confetti-4: #4b8fd6;
     }
 
     /* The rest of the bottom notice stack uses the same quarter margin, so
@@ -428,9 +433,45 @@
         line-height: 1;
     }
 
+    /* Completion: a 12-piece burst replaces the ring and its 20/20 readout.
+       The pieces fly out once (~650 ms) and stay scattered at rest. */
+    .juz-done {
+        position: relative;
+        flex: 0 0 auto;
+        width: 44px;
+        height: 44px;
+        overflow: visible;
+    }
+
+    .juz-done i {
+        position: absolute;
+        left: 50%;
+        top: 50%;
+        width: 5px;
+        height: 8px;
+        margin: -4px 0 0 -2.5px;
+        border-radius: 1px;
+        background: var(--c);
+        animation: juz-confetti 650ms cubic-bezier(.2, .7, .3, 1) both;
+        animation-delay: var(--d, 0ms);
+    }
+
+    @keyframes juz-confetti {
+        from { opacity: 0; transform: translate(-50%, -50%) scale(.3) rotate(0); }
+        25% { opacity: 1; }
+        to {
+            opacity: 1;
+            transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--r));
+        }
+    }
+
     /* base.html turns every .message into a dark card in this theme */
     html.dark-theme #juz-notice {
         color: rgba(255, 255, 255, .74);
+        --juz-confetti-1: #ffd166;
+        --juz-confetti-2: #ff8fa3;
+        --juz-confetti-3: #63d68f;
+        --juz-confetti-4: #9CC4FF;
     }
 
     html.dark-theme #juz-notice:hover,
@@ -458,6 +499,13 @@
     @media (prefers-reduced-motion: reduce) {
         .juz-progress-bar {
             transition: none;
+        }
+
+        /* No burst: the confetti appears already scattered. */
+        .juz-done i {
+            animation: none;
+            opacity: 1;
+            transform: translate(calc(-50% + var(--x)), calc(-50% + var(--y))) rotate(var(--r));
         }
     }
 
@@ -1159,6 +1207,7 @@ document.addEventListener('DOMContentLoaded', function () {
 				</svg>
 				<span class="juz-progress-text" id="juz-progress-text"></span>
 			</span>
+			<span class="juz-done" id="juz-done" aria-hidden="true" style="display: none"></span>
 		</a>
 
 </div>
