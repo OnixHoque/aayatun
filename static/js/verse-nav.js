@@ -408,6 +408,7 @@
 	// +width = previous.
 	function setDx(dx, animate) {
 		var w = trackWidth();
+		if (!w) return;
 		var transform = 'translate3d(' + (-w + dx) + 'px, 0, 0)';
 		if (ayahTrack) {
 			ayahTrack.classList.toggle('is-settling', !!animate);
@@ -1133,10 +1134,13 @@
 			goTo(target[0], target[1], null, false, false);
 		});
 
-		window.addEventListener('resize', function () {
+		function recenterIfStable() {
+			if (drag || animating) return;
 			recenter();
 			syncHeight();
-		});
+		}
+
+		window.addEventListener('resize', recenterIfStable);
 
 		if (window.ResizeObserver) {
 			var ro = new ResizeObserver(function () { syncHeight(); });
@@ -1144,6 +1148,19 @@
 			var tp = currentPane(transViewport);
 			if (ap) ro.observe(ap);
 			if (tp) ro.observe(tp);
+
+			// The verse page can load inside a modal iframe whose width settles
+			// after DOMContentLoaded; recenter when the viewport width changes so
+			// the track never stays offset (left pane peeking in).
+			var lastW = trackWidth();
+			var roW = new ResizeObserver(function () {
+				var w = trackWidth();
+				if (w && w !== lastW) {
+					lastW = w;
+					recenterIfStable();
+				}
+			});
+			if (ayahViewport) roW.observe(ayahViewport);
 		}
 
 		// The surah payload is the fast path; load it after first paint.
