@@ -1460,7 +1460,7 @@
     .juz-plot-title { font-size: .88rem; font-weight: 700; color: rgba(0,0,0,.72); }
     .juz-plot-sub { font-size: .78rem; opacity: .62; }
     .juz-plot-chart { border: 1px solid rgba(34,36,38,.1); border-radius: 10px; background: rgba(0,0,0,.015); padding: 10px 10px 6px; }
-    .juz-plot-chart svg { display: block; width: 100%; height: clamp(150px, 24vw, 220px); overflow: visible; color: #4183C4; touch-action: pan-y; cursor: crosshair; }
+    .juz-plot-chart svg { display: block; width: 100%; height: auto; aspect-ratio: 720 / 220; overflow: visible; color: #4183C4; touch-action: pan-y; cursor: crosshair; }
     .juz-plot-chart svg:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 4px; }
     .juz-plot .juz-plot-grid { stroke: currentColor; stroke-opacity: .13; stroke-width: 1; vector-effect: non-scaling-stroke; }
     .juz-plot .juz-plot-area { fill: currentColor; fill-opacity: .10; }

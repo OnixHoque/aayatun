@@ -267,11 +267,8 @@
 		}
 
 		var NS = 'http://www.w3.org/2000/svg';
-		var rect = svg.getBoundingClientRect();
-		var W = Math.max(320, Math.round(rect.width || 720));
-		var H = Math.max(140, Math.round(rect.height || 220));
+		var W = 720, H = 220;
 		svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
-		svg.setAttribute('preserveAspectRatio', 'none');
 		var L = 36, R = 14, T = 16, B = 34;
 		var maxY = 0;
 		for (var m = 0; m < points.length; m++) if (points[m].count > maxY) maxY = points[m].count;
