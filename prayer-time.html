@@ -748,6 +748,8 @@
   .trend-play[aria-pressed="true"] { opacity: .75; }
   .forecast-trend .trend-grid { stroke: currentColor; stroke-opacity: .13; stroke-width: 1; vector-effect: non-scaling-stroke; }
   .forecast-trend .trend-area { fill: currentColor; fill-opacity: .075; }
+  .forecast-trend .trend-sunline { stroke: currentColor; stroke-opacity: .45; stroke-dasharray: 4 4; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
+  .forecast-trend .trend-sunlabel { fill: currentColor; font: 700 11px var(--font); opacity: .62; }
   .forecast-trend .trend-line { fill: none; stroke: currentColor; stroke-width: 3.3; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
   .forecast-trend .trend-marker { stroke: currentColor; stroke-opacity: .47; stroke-dasharray: 4 5; stroke-width: 1.25; vector-effect: non-scaling-stroke; }
   .forecast-trend .trend-dot { fill: var(--bg); stroke: currentColor; stroke-width: 3; vector-effect: non-scaling-stroke; }
@@ -2646,11 +2648,12 @@
       list.appendChild(item);
     });
 
-    renderHourlyTrend(wx.hours || [], deg);
+    renderHourlyTrend(wx.hours || [], deg, wx.sunTimes || []);
 
   }
 
-  function renderHourlyTrend(hours, deg) {
+  function renderHourlyTrend(hours, deg, sunTimes) {
+    sunTimes = Array.isArray(sunTimes) ? sunTimes : [];
     const panel = $('#forecast-trend');
     const svg = $('#forecast-trend-svg');
     const detail = $('#forecast-trend-detail');
@@ -2693,7 +2696,90 @@
     }
     const coords = vals.map((v,i) => [X(i),Y(v)]);
     const path = coords.map(([x,y],i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' ');
-    add('path', {d:`${path} L${X(hours.length-1)} ${H-B} L${L} ${H-B} Z`,class:'trend-area'});
+
+    // Day/night gradient in the fill, based on sunrise/sunset times.
+    function toMins(t) {
+      const d = String(t || '').slice(0, 10);
+      const hm = String(t || '').slice(11, 16);
+      const ms = Date.parse(d + 'T' + hm + ':00Z');
+      return isFinite(ms) ? ms : NaN;
+    }
+    const t0 = toMins(hours[0].time);
+    const tN = toMins(hours[hours.length - 1].time);
+    const spanMs = tN - t0;
+    function xForTime(t) {
+      const tt = toMins(t);
+      if (!isFinite(tt) || !(spanMs > 0)) return null;
+      const frac = (tt - t0) / spanMs;
+      if (frac < -0.02 || frac > 1.02) return null;
+      return L + Math.max(0, Math.min(1, frac)) * (W - L - R);
+    }
+    let sunEvents = sunTimes
+      .map(e => ({ kind: e.kind, x: xForTime(e.time), t: e.time }))
+      .filter(e => e.x !== null)
+      .sort((a, b) => a.x - b.x);
+    // Fallback: infer transitions from hourly is_day flags.
+    if (!sunEvents.length && hours.length > 1) {
+      for (let i = 1; i < hours.length; i++) {
+        if (!!hours[i].day !== !!hours[i - 1].day) {
+          sunEvents.push({ kind: hours[i].day ? 'sunrise' : 'sunset', x: (X(i - 1) + X(i)) / 2, t: '' });
+        }
+      }
+    }
+
+    const defs = document.createElementNS(NS, 'defs');
+    svg.appendChild(defs);
+    const uid = 'trend-dn-' + Math.random().toString(36).slice(2, 8);
+
+    // Horizontal day/night color gradient (based on sunrise/sunset).
+    const hGrad = document.createElementNS(NS, 'linearGradient');
+    hGrad.setAttribute('id', uid + '-h');
+    hGrad.setAttribute('gradientUnits', 'userSpaceOnUse');
+    hGrad.setAttribute('x1', String(L));
+    hGrad.setAttribute('x2', String(W - R));
+    hGrad.setAttribute('y1', '0');
+    hGrad.setAttribute('y2', '0');
+    defs.appendChild(hGrad);
+
+    function addStop(grad, off, color, op) {
+      const st = document.createElementNS(NS, 'stop');
+      st.setAttribute('offset', (Math.max(0, Math.min(100, off))).toFixed(2) + '%');
+      st.setAttribute('stop-color', color);
+      st.setAttribute('stop-opacity', String(op));
+      grad.appendChild(st);
+    }
+    function dayColor(isDay) { return isDay ? '#ffd36a' : '#1a2452'; }
+    function dayOp(isDay) { return isDay ? 0.34 : 0.42; }
+
+    // Determine day/night at left edge.
+    let isDayNow = !!hours[0].day;
+    for (let si = 0; si < sunEvents.length; si++) {
+      if (sunEvents[si].x <= L + 1) isDayNow = sunEvents[si].kind === 'sunrise';
+    }
+    const pct = x => ((x - L) / Math.max(1, (W - R - L))) * 100;
+    addStop(hGrad, 0, dayColor(isDayNow), dayOp(isDayNow));
+    let curDay = isDayNow;
+    sunEvents.forEach(ev => {
+      const p = pct(ev.x);
+      // Smooth transition around sunrise/sunset.
+      addStop(hGrad, Math.max(0, p - 12), dayColor(curDay), dayOp(curDay));
+      curDay = ev.kind === 'sunrise';
+      addStop(hGrad, Math.min(100, p + 12), dayColor(curDay), dayOp(curDay));
+    });
+    addStop(hGrad, 100, dayColor(curDay), dayOp(curDay));
+
+    const area = add('path', {d:`${path} L${X(hours.length-1)} ${H-B} L${L} ${H-B} Z`,class:'trend-area'});
+    area.style.fill = 'url(#' + uid + '-h)';
+    area.style.fillOpacity = '1';
+
+    // Dotted sunrise/sunset markers.
+    sunEvents.forEach(ev => {
+      add('line', {x1: ev.x.toFixed(1), x2: ev.x.toFixed(1), y1: T, y2: H - B, class: 'trend-sunline'});
+      const label = ev.kind === 'sunrise' ? 'Sunrise' : 'Sunset';
+      const anchor = ev.x < L + 40 ? 'start' : (ev.x > W - R - 40 ? 'end' : 'middle');
+      add('text', {x: ev.x.toFixed(1), y: T - 4, 'text-anchor': anchor, class: 'trend-sunlabel'}, label);
+    });
+
     add('path', {d:path,class:'trend-line'});
     [0, 6, 12, 18, 23].filter(i => i < hours.length).forEach(i => {
       const hour = Number(hours[i].time.slice(11,13));
@@ -2787,7 +2873,7 @@
     const request = ++wxRequest;
     try {
       const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lng}`
-        + '&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,weather_code&hourly=temperature_2m,weather_code,is_day,precipitation_probability'
+        + '&current=temperature_2m,weather_code,is_day&daily=temperature_2m_max,temperature_2m_min,weather_code,sunrise,sunset&hourly=temperature_2m,weather_code,is_day,precipitation_probability'
         + `&temperature_unit=${unit}&timezone=auto&forecast_days=7`;
       const r = await fetch(url);
       if (!r.ok) throw new Error('weather http ' + r.status);
@@ -2810,9 +2896,17 @@
           current: i === 0,
         };
       });
+      const sunTimes = (j.daily.time || []).flatMap((date, i) => {
+        const sr = (j.daily.sunrise || [])[i];
+        const ss = (j.daily.sunset || [])[i];
+        const out = [];
+        if (sr) out.push({ time: sr, kind: 'sunrise' });
+        if (ss) out.push({ time: ss, kind: 'sunset' });
+        return out;
+      });
       wx = {
         t: j.current.temperature_2m, code: j.current.weather_code, day: j.current.is_day === 1,
-        hi: days[0].hi, lo: days[0].lo, unit, days, hours,
+        hi: days[0].hi, lo: days[0].lo, unit, days, hours, sunTimes,
       };
       wxAt = Date.now();
     } catch (e) {
