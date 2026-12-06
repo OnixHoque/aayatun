@@ -730,8 +730,8 @@
 		var zoom = mapZoomFactor();
 		// Leave room for the page ticks, the reading legend, the theme
 		// legend and the attribution line (when themes are on), the
-		// scrollbar and the frame padding, so the whole map block fits
-		// without scrolling.
+		// native horizontal scrollbar and the frame padding, so the whole
+		// map block fits without scrolling.
 		var reserved = 96;
 		if (themeLegend && !themeLegend.hidden) reserved += themeLegend.offsetHeight;
 		if (themeAttribution && !themeAttribution.hidden) reserved += themeAttribution.offsetHeight;
@@ -744,7 +744,9 @@
 		// Don't force a minimum that the fixed frame cannot hold — a
 		// 200 % zoom at a short window can only fit ~10 rows, and forcing
 		// 12 clipped the bottom rows under the frame.
-		var rows = Math.max(4, Math.floor((fixedFrameH - 36 + 3 * zoom) / pitch()));
+		// 26 = axis (18px) + scroll padding (8px). 17 ~= native horizontal
+		// scrollbar height (classic desktop); keeps it from overlapping cells.
+		var rows = Math.max(4, Math.floor((fixedFrameH - 43 + 3 * zoom) / pitch()));
 		mapRows = rows;
 		grid.style.setProperty('--map-rows', String(rows));
 		scroll.style.height = fixedFrameH + 'px';

@@ -627,38 +627,12 @@
         overscroll-behavior-x: contain;
         touch-action: pan-x pan-y;
         -webkit-overflow-scrolling: touch;
-        scrollbar-width: thin;
-        scrollbar-color: rgba(34, 36, 38, .35) transparent;
-        padding: 4px 4px 14px;
+        padding: 4px;
         border-radius: 3px;
         background: transparent;
-        box-sizing: border-box;
     }
 
-    .reading-map-scroll::-webkit-scrollbar {
-        height: 8px;
-    }
-    .reading-map-scroll::-webkit-scrollbar-thumb {
-        background: rgba(34, 36, 38, .3);
-        border-radius: 4px;
-    }
-    .reading-map-scroll::-webkit-scrollbar-track {
-        background: transparent;
-    }
-    html.dark-theme .reading-map-scroll {
-        scrollbar-color: rgba(255, 255, 255, .3) transparent;
-    }
-    html.dark-theme .reading-map-scroll::-webkit-scrollbar-thumb {
-        background: rgba(255, 255, 255, .28);
-    }
-
-    @media (hover: none) and (pointer: coarse) {
-        .reading-map-scroll { scrollbar-width: none; scrollbar-color: auto; }
-        .reading-map-scroll::-webkit-scrollbar { display: none; }
-    }
-    @media (hover: hover) and (pointer: fine) {
-        .reading-map-scrollbar { display: none !important; }
-    }
+    /* Native horizontal scrollbar like the Juz heatmap (no custom bar). */
 
     /* Sparse page ticks above the columns, the way GitHub labels months:
        "Page 100" sits over the column where that printed mushaf page
@@ -699,21 +673,11 @@
         height: calc(10px * var(--map-zoom, 1));
     }
 
-    /* A real scrollbar instead of a native one (phones hide theirs), so the
-       pan stays visible and draggable everywhere. */
+    /* Native horizontal scrollbar is used (same as Juz heatmap) to avoid
+       overlap inside the fixed-height scroll area. Keep the old custom bar
+       element hidden for now (JS still references it harmlessly). */
     .reading-map-scrollbar {
-        position: relative;
-        height: 12px;
-        margin: 2px 4px 0;
-        border-radius: 6px;
-        background: rgba(34, 36, 38, .09);
-        cursor: pointer;
-        touch-action: none;
-        outline-offset: 2px;
-    }
-
-    .reading-map-scrollbar[hidden] {
-        display: none;
+        display: none !important;
     }
 
     .reading-map-scrollbar-thumb {
