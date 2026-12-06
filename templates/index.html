@@ -2,6 +2,10 @@
 
 {% block title %} Aayatun - An Ayah a Day {% endblock %}
 
+{% block head_extra %}
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined&icon_names=notifications_active&display=block" rel="stylesheet">
+{% endblock head_extra %}
+
 {% block js %}
 <script>window.AAYATUN_PAGE_BOUNDS = {{ page_bounds|tojson }};</script>
 <script>window.AAYATUN_SURAH_STARTS = {{ surah_starts|tojson }};</script>
@@ -381,19 +385,38 @@
     .juz-notice-copy {
         display: flex;
         flex-direction: column;
-        gap: 2px;
+        gap: 0;
         min-width: 0;
     }
 
-    .juz-notice-title {
-        font-weight: 700;
-        line-height: 1.35;
+    .juz-notice-icon {
+        color: #2185d0;
+        font-size: 1.5em;
+        line-height: 1;
+        flex: 0 0 auto;
     }
 
-    .juz-notice-sub {
-        font-size: 88%;
+    /* Match Suggested Reading (ui mini message .header + p) typography. */
+    #suggestion .header,
+    #install-banner .header,
+    #juz-notice .header {
+        font-family: inherit;
+        font-size: 1.14285714em;
+        font-weight: 700;
         line-height: 1.35;
-        opacity: .72;
+        color: inherit;
+        margin: 0 0 2px;
+    }
+
+    #suggestion p,
+    #install-banner p,
+    #juz-notice p {
+        font-family: inherit;
+        font-size: 1em;
+        line-height: 1.4;
+        color: inherit;
+        opacity: 1;
+        margin: 0;
     }
 
     .juz-progress {
@@ -1227,11 +1250,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
 		{# Last child of this column-reverse stack, so it sits above the
 		   Suggested Reading box and the whole group hugs the bottom. #}
-		<a id="juz-notice" class="ui small message juz-notice" href="#" style="display: none">
+		<a id="juz-notice" class="ui mini message juz-notice" href="#" style="display: none; color: gray">
 			<span class="juz-notice-copy">
-				<span class="juz-notice-title" id="juz-notice-title">Start reading today&rsquo;s Juz</span>
-				<span class="juz-notice-sub" id="juz-notice-sub"></span>
+				<span class="header" id="juz-notice-title">Start reading today&rsquo;s Juz</span>
+				<p id="juz-notice-sub"></p>
 			</span>
+			<span class="material-symbols-outlined juz-notice-icon" id="juz-notice-bell" aria-hidden="true">notifications_active</span>
 			<span class="juz-progress" id="juz-progress" aria-hidden="true" style="display: none">
 				<svg viewBox="0 0 44 44" width="44" height="44" focusable="false" aria-hidden="true">
 					<circle class="juz-progress-track" cx="22" cy="22" r="18" fill="none" stroke-width="4"></circle>

@@ -1,12 +1,15 @@
 importScripts('/static/meaning/js/service-worker.js');
 
-const CACHE_NAME = 'aayatun-v272';
+const CACHE_NAME = 'aayatun-v274';
 
 // Prayer Time's sunrise/sunset/midnight pills use Material Symbols. The CSS
 // is precached with the shell, and install then caches every font file it
 // references, so the icons still render offline.
 const MATERIAL_SYMBOLS_CSS =
   'https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined&icon_names=bedtime,books_movies_and_music,date_range,wb_twilight,wb_twilight_2&display=block';
+// Index Juz notice bell icon.
+const MATERIAL_SYMBOLS_INDEX_CSS =
+  'https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined&icon_names=notifications_active&display=block';
 
 const CORE_ASSETS = [
   '/',
@@ -39,6 +42,7 @@ const CORE_ASSETS = [
   '/static/images/icon-192.png',
   '/static/images/icon-512.png',
   MATERIAL_SYMBOLS_CSS,
+  MATERIAL_SYMBOLS_INDEX_CSS,
 ];
 
 const CACHEABLE_HOSTS = [
@@ -85,16 +89,19 @@ function isCacheable(url) {
 // fonts.gstatic.com. Cache those too, otherwise the CSS survives offline but
 // the glyphs do not.
 function precacheIconFont(cache) {
-  return cache.match(MATERIAL_SYMBOLS_CSS).then((res) => {
-    if (!res) return null;
-    return res.text().then((css) => {
-      const urls = [];
-      const re = /url\((https:[^)]+)\)/g;
-      let match;
-      while ((match = re.exec(css))) urls.push(match[1]);
-      return Promise.all(urls.map((url) => cache.add(url).catch(() => null)));
-    });
-  }).catch(() => null);
+  const sheets = [MATERIAL_SYMBOLS_CSS, MATERIAL_SYMBOLS_INDEX_CSS];
+  return Promise.all(sheets.map((sheet) =>
+    cache.match(sheet).then((res) => {
+      if (!res) return null;
+      return res.text().then((css) => {
+        const urls = [];
+        const re = /url\((https:[^)]+)\)/g;
+        let match;
+        while ((match = re.exec(css))) urls.push(match[1]);
+        return Promise.all(urls.map((url) => cache.add(url).catch(() => null)));
+      });
+    }).catch(() => null)
+  ));
 }
 
 // A failed fetch with nothing cached must still resolve to a Response:

@@ -1,15 +1,20 @@
 /*
  * Daily Juz notice + progress.
  *
- * The index shows a card for the Juz matching today's day of the month
- * (day 31 uses a stable hash of the date). Clicking it opens the mushaf
- * page where that Juz starts with ?juz=N&day=YYYYMMDD, which activates a
- * session for the day. Every /page/<n> visit in that Juz then sets one bit
- * in a 23-bit page field.
+ * The index shows a card for the Juz matching today's Islamic (Hijri) day:
+ * day 1-30 -> Juz 1-30. The Islamic day follows Prayer Time settings
+ * (prayer-times-v1: hijriAdj, hijriMaghrib) and starts at local Maghrib.
  *
- * Only the current date is kept:
- *   localStorage['aayatun_juz_day_v1'] = { d: 20261205, b: 1 }
- *     d = local date as YYYYMMDD
+ * Maghrib time source (first available): Prayer Time offline cache
+ * (prayer-times-offline-v1), then our cached IP/Aladhan maghrib times
+ * (aayatun_juz_maghrib_v1, fetched once in background), then a rough
+ * month-based local-time heuristic. Hijri day comes from Intl
+ * islamic-umalqura for the effective date; if unavailable, a tabular
+ * Gregorian->Hijri approximation is used (may differ by ~0-1 day).
+ *
+ * Only the current Islamic day is kept:
+ *   localStorage['aayatun_juz_day_v1'] = { d: 14471203, b: 1 }
+ *     d = Islamic day key as Hijri YYYYMMDD
  *     b = bitfield, bit 0 = the Juz's first page, bit 22 = its 23rd page
  * A state from another day is deleted on first read. The Juz number and
  * page count are derived, never stored.
@@ -20,35 +25,284 @@
 (function () {
 	var KEY = 'aayatun_juz_day_v1';
 	var BITS = 23;
+	var PREFS_KEY = 'prayer-times-v1';
+	var PRAYER_OFFLINE_KEY = 'prayer-times-offline-v1';
+	var MAGHRIB_CACHE_KEY = 'aayatun_juz_maghrib_v1';
+	var maghribFetchStarted = false;
 
-	function dateInt(d)
+	function pad2(n) { return String(n).padStart(2, '0'); }
+
+	function readPrefs()
 	{
-		return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+		try {
+			var p = JSON.parse(localStorage.getItem(PREFS_KEY)) || {};
+			return {
+				hijriAdj: Number(p.hijriAdj) || 0,
+				hijriMaghrib: p.hijriMaghrib !== false
+			};
+		} catch (e) {
+			return { hijriAdj: 0, hijriMaghrib: true };
+		}
+	}
+
+	function readPrayerOffline()
+	{
+		try { return JSON.parse(localStorage.getItem(PRAYER_OFFLINE_KEY)); }
+		catch (e) { return null; }
+	}
+
+	function readMaghribCache()
+	{
+		try { return JSON.parse(localStorage.getItem(MAGHRIB_CACHE_KEY)); }
+		catch (e) { return null; }
+	}
+
+	function writeMaghribCache(obj)
+	{
+		try { localStorage.setItem(MAGHRIB_CACHE_KEY, JSON.stringify(obj)); } catch (e) {}
+	}
+
+	function resolveTz()
+	{
+		var off = readPrayerOffline();
+		if (off && off.tz) return off.tz;
+		var mc = readMaghribCache();
+		if (mc && mc.tz) return mc.tz;
+		try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; }
+		catch (e) { return 'UTC'; }
+	}
+
+	function partsInTz(ms, tz)
+	{
+		var fmt = new Intl.DateTimeFormat('en-US', {
+			timeZone: tz, year: 'numeric', month: 'numeric', day: 'numeric',
+			hour: 'numeric', minute: 'numeric', hour12: false
+		});
+		var o = {};
+		fmt.formatToParts(new Date(ms)).forEach(function (p) { o[p.type] = p.value; });
+		var h = parseInt(o.hour, 10);
+		if (h === 24) h = 0;
+		return { y: +o.year, m: +o.month, d: +o.day, h: h, min: +o.minute };
+	}
+
+	function ymdKey(y, m, d) { return y + '-' + pad2(m) + '-' + pad2(d); }
+	function monthKey(y, m) { return y + '-' + pad2(m); }
+
+	function parseHM(s)
+	{
+		var m = /(\d{1,2}):(\d{2})/.exec(s || '');
+		return m ? (+m[1] * 60 + +m[2]) : null;
+	}
+
+	// Rough last-resort Maghrib (local minutes) by Gregorian month when no
+	// location/timing cache exists. Northern-mid-latitude bias; replaced by
+	// real timings once prayer-time or IP+Aladhan cache is available.
+	function heuristicMaghribMinutes(month)
+	{
+		var offsets = { 1: -45, 2: -25, 3: 0, 4: 25, 5: 50, 6: 65, 7: 60, 8: 35, 9: 5, 10: -20, 11: -40, 12: -55 };
+		return 18 * 60 + (offsets[month] || 0);
+	}
+
+	function maghribMinutesFor(ymd, tz)
+	{
+		var key = ymdKey(ymd.y, ymd.m, ymd.d);
+		var mk = monthKey(ymd.y, ymd.m);
+		// 1) prayer-time offline cache (same source as Prayer Time page)
+		var off = readPrayerOffline();
+		if (off && off.tz === tz && off.months && off.months[mk] && off.months[mk][key] &&
+				off.months[mk][key].timings) {
+			var mm = parseHM(off.months[mk][key].timings.Maghrib);
+			if (mm != null) return mm;
+		}
+		// 2) our own cached IP/Aladhan maghrib times
+		var mc = readMaghribCache();
+		if (mc && mc.tz === tz && mc.months && mc.months[mk] && mc.months[mk][key]) {
+			var mm2 = parseHM(mc.months[mk][key]);
+			if (mm2 != null) return mm2;
+		}
+		return null;
+	}
+
+	function hasPrayerMaghribFor(ymd, tz)
+	{
+		var off = readPrayerOffline();
+		if (!off || off.tz !== tz || !off.months) return false;
+		var key = ymdKey(ymd.y, ymd.m, ymd.d);
+		var mk = monthKey(ymd.y, ymd.m);
+		return !!(off.months[mk] && off.months[mk][key] && off.months[mk][key].timings &&
+			parseHM(off.months[mk][key].timings.Maghrib) != null);
+	}
+
+	function hasMaghribCacheFor(ymd, tz)
+	{
+		var mc = readMaghribCache();
+		if (!mc || mc.tz !== tz || !mc.months) return false;
+		var key = ymdKey(ymd.y, ymd.m, ymd.d);
+		var mk = monthKey(ymd.y, ymd.m);
+		return !!(mc.months[mk] && parseHM(mc.months[mk][key]) != null);
+	}
+
+	function fetchJson(url, timeoutMs)
+	{
+		if (typeof AbortController === 'undefined') {
+			return fetch(url).then(function (r) { return r.ok ? r.json() : Promise.reject(); });
+		}
+		var ctl = new AbortController();
+		var t = setTimeout(function () { try { ctl.abort(); } catch (e) {} }, timeoutMs || 6000);
+		return fetch(url, { signal: ctl.signal }).then(function (r) {
+			clearTimeout(t);
+			return r.ok ? r.json() : Promise.reject();
+		}, function (e) { clearTimeout(t); throw e; });
+	}
+
+	// One-time background fetch: approximate location by IP, then Aladhan
+	// calendar Maghrib times for current+next month. Cached for offline use.
+	// Runs only when prayer-time cache has no maghrib and our cache is missing.
+	function ensureMaghribCache(nowMs, tz)
+	{
+		if (maghribFetchStarted || typeof fetch !== 'function') return;
+		if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+		var p = partsInTz(nowMs, tz);
+		if (hasPrayerMaghribFor(p, tz) || hasMaghribCacheFor(p, tz)) return;
+		// Prayer-time is configured but missing this day: don't guess a different
+		// location via IP; the heuristic fallback is safer until prayer-time refreshes.
+		var off = readPrayerOffline();
+		if (off && off.tz) return;
+		maghribFetchStarted = true;
+
+		var prefs = readPrefs();
+		var method = 2;
+		var school = 0;
+		try {
+			var pr = JSON.parse(localStorage.getItem(PREFS_KEY)) || {};
+			if (pr.method != null) method = pr.method;
+			if (pr.school != null) school = pr.school;
+		} catch (e) {}
+
+		fetchJson('https://ipwho.is/?fields=success,latitude,longitude,timezone&output=json', 5000)
+			.then(function (ip) {
+				if (!ip || !ip.success) throw new Error('ip');
+				var lat = +ip.latitude, lng = +ip.longitude;
+				var itz = (ip.timezone && (ip.timezone.id || ip.timezone)) || tz;
+				if (typeof itz !== 'string') itz = tz;
+				if (!isFinite(lat) || !isFinite(lng)) throw new Error('loc');
+				var pp = partsInTz(nowMs, itz);
+				var y = pp.y, m = pp.m;
+				var nextY = (m === 12) ? y + 1 : y;
+				var nextM = (m === 12) ? 1 : m + 1;
+				function fetchMonth(yy, mm) {
+					var url = 'https://api.aladhan.com/v1/calendar/' + yy + '/' + mm +
+						'?latitude=' + encodeURIComponent(lat) +
+						'&longitude=' + encodeURIComponent(lng) +
+						'&method=' + encodeURIComponent(method) +
+						'&school=' + encodeURIComponent(school);
+					return fetchJson(url, 7000).then(function (j) {
+						var out = {};
+						var arr = (j && j.data) || [];
+						for (var i = 0; i < arr.length; i++) {
+							var row = arr[i];
+							var g = row && row.date && row.date.gregorian;
+							var t = row && row.timings && row.timings.Maghrib;
+							var hm = parseHM(t);
+							if (g && g.date && hm != null) {
+								// g.date is DD-MM-YYYY
+								var parts = String(g.date).split('-');
+								if (parts.length === 3) {
+									out[parts[2] + '-' + parts[1] + '-' + parts[0]] = pad2(Math.floor(hm / 60)) + ':' + pad2(hm % 60);
+								}
+							}
+						}
+						return out;
+					});
+				}
+				return Promise.all([fetchMonth(y, m), fetchMonth(nextY, nextM)]).then(function (res) {
+					var months = {};
+					months[monthKey(y, m)] = res[0] || {};
+					months[monthKey(nextY, nextM)] = res[1] || {};
+					writeMaghribCache({ v: 1, tz: itz, lat: lat, lng: lng, method: method, school: school, months: months, savedAt: Date.now() });
+					renderNotice();
+				});
+			})
+			.catch(function () { /* offline/blocked: heuristic remains */ });
+	}
+
+	function hijriParts(ms, tz)
+	{
+		try {
+			var fmt = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', {
+				timeZone: tz, day: 'numeric', month: 'numeric', year: 'numeric'
+			});
+			if (fmt.resolvedOptions().calendar !== 'islamic-umalqura') return null;
+			var o = {};
+			fmt.formatToParts(new Date(ms)).forEach(function (p) { o[p.type] = p.value; });
+			var d = parseInt(o.day, 10);
+			var m = parseInt(o.month, 10);
+			var y = parseInt(o.year, 10);
+			if (d >= 1 && d <= 30 && m >= 1 && m <= 12 && y > 0) return { d: d, m: m, y: y };
+		} catch (e) {}
+		return null;
+	}
+
+	function gregorianToJdn(y, m, d)
+	{
+		var a = Math.floor((14 - m) / 12);
+		var yy = y + 4800 - a;
+		var mm = m + 12 * a - 3;
+		return d + Math.floor((153 * mm + 2) / 5) + 365 * yy + Math.floor(yy / 4) - Math.floor(yy / 100) + Math.floor(yy / 400) - 32045;
+	}
+
+	// Tabular Islamic civil approximation (offline last resort when Intl
+	// islamic-umalqura is unavailable). May differ from Umm al-Qura by ~0-1 day.
+	function gregorianToHijriParts(y, m, d)
+	{
+		var l = gregorianToJdn(y, m, d) - 1948440 + 10632;
+		var n = Math.floor((l - 1) / 10631);
+		l = l - 10631 * n + 354;
+		var j = (Math.floor((10985 - l) / 5316)) * (Math.floor((50 * l) / 17719)) + (Math.floor(l / 5670)) * (Math.floor((43 * l) / 15238));
+		l = l - (Math.floor((30 - j) / 15)) * (Math.floor((17719 * j) / 50)) - (Math.floor(j / 16)) * (Math.floor((15238 * j) / 43)) + 29;
+		var hm = Math.floor((24 * l) / 709);
+		var hd = l - Math.floor((709 * hm) / 24);
+		var hy = 30 * n + j - 30;
+		return { y: hy, m: hm, d: hd };
+	}
+
+	function effectiveHijri(ms, tz)
+	{
+		var h = hijriParts(ms, tz);
+		if (h) return h;
+		var p = partsInTz(ms, tz);
+		return gregorianToHijriParts(p.y, p.m, p.d);
+	}
+
+	// Current Islamic day: Maghrib starts the day (like Prayer Time), adjusted
+	// by the Prayer Time Hijri settings. Key is Hijri YYYYMMDD.
+	function islamicDay(nowMs)
+	{
+		var prefs = readPrefs();
+		var tz = resolveTz();
+		var p = partsInTz(nowMs, tz);
+		var maghribMin = maghribMinutesFor(p, tz);
+		var afterMaghrib = false;
+		if (prefs.hijriMaghrib) {
+			var boundary = (maghribMin != null) ? maghribMin : heuristicMaghribMinutes(p.m);
+			afterMaghrib = (p.h * 60 + p.min) >= boundary;
+		}
+		var effectiveMs = nowMs + (afterMaghrib ? 86400000 : 0) + (prefs.hijriAdj * 86400000);
+		var h = effectiveHijri(effectiveMs, tz);
+		var day = (h && h.d >= 1 && h.d <= 30) ? h.d : 1;
+		var key = (h && h.y) ? (h.y * 10000 + h.m * 100 + h.d) : 0;
+		return { key: key, day: day, tz: tz, maghribKnown: maghribMin != null };
 	}
 
 	function todayInt()
 	{
-		return dateInt(new Date());
+		return islamicDay(Date.now()).key;
 	}
 
-	// Day 1-30 maps to Juz 1-30. The 31st gets a stable pseudo-random Juz
-	// from a hash of YYYYMMDD, so no pick has to be stored.
-	function juzForDate(d)
-	{
-		var day = d.getDate();
-		if (day <= 30) return day;
-		var s = String(dateInt(d));
-		var h = 2166136261;
-		for (var i = 0; i < s.length; i++) {
-			h ^= s.charCodeAt(i);
-			h = Math.imul(h, 16777619);
-		}
-		return ((h >>> 0) % 30) + 1;
-	}
-
+	// Hijri day 1-30 maps to Juz 1-30.
 	function todayJuz()
 	{
-		return juzForDate(new Date());
+		return islamicDay(Date.now()).day;
 	}
 
 	function clearState()
@@ -234,6 +488,7 @@
 		var ring = document.getElementById('juz-progress');
 		var ringBar = document.getElementById('juz-ring-bar');
 		var ringText = document.getElementById('juz-progress-text');
+		var bell = document.getElementById('juz-notice-bell');
 		// var done = document.getElementById('juz-done'); // confetti disabled
 		var state = readState();
 		var origin = window.location.origin || '';
@@ -241,9 +496,10 @@
 
 		if (!state) {
 			if (title) title.textContent = 'Start reading Juz ' + n + ' today';
-			if (sub) sub.textContent = 'Juz ' + n + ' begins on page ' + start + '. Tap to begin.';
+			if (sub) sub.innerHTML = 'Just 4 pages after each of the 5 daily prayers — and you’ll complete a Juz! <strong>Tap to begin.</strong>';
 			href = origin + '/page/' + start + '?juz=' + n + '&day=' + todayInt();
 			if (ring) ring.style.display = 'none';
+			if (bell) bell.style.display = '';
 			// if (done) done.style.display = 'none';
 		} else {
 			var k = countBits(state.b, total);
@@ -255,10 +511,11 @@
 			} else {
 				var resume = firstUnread(state.b, total) || 1;
 				if (title) title.textContent = 'Great! You started Juz ' + n + ' today';
-				if (sub) sub.textContent = k + ' of ' + total + ' pages read — tap to resume reading.';
+				if (sub) sub.innerHTML = k + ' of ' + total + ' pages read — <strong>Tap to resume reading.</strong>';
 				href = origin + '/page/' + (start + resume - 1);
 			}
 			if (ring) ring.style.display = 'grid';
+			if (bell) bell.style.display = 'none';
 			// if (done) done.style.display = 'none';
 			setRing(ringBar, ringText, k, total);
 		}
@@ -275,6 +532,13 @@
 		trackPage();
 		renderNotice();
 
+		// If Maghrib time is unknown (no prayer-time cache, no local cache),
+		// fetch an approximate location + Maghrib calendar once and cache it.
+		var prefs = readPrefs();
+		if (prefs.hijriMaghrib) {
+			ensureMaghribCache(Date.now(), resolveTz());
+		}
+
 		// Only the index carries the card, so only it needs repainting
 		// after bfcache returns, a tab becomes visible at midnight, or
 		// another tab updates the day's state.
@@ -284,7 +548,7 @@
 			if (!document.hidden) renderNotice();
 		});
 		window.addEventListener('storage', function (evt) {
-			if (evt.key === KEY) renderNotice();
+			if (evt.key === KEY || evt.key === MAGHRIB_CACHE_KEY || evt.key === PRAYER_OFFLINE_KEY) renderNotice();
 		});
 	}
 
