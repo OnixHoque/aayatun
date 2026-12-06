@@ -744,7 +744,7 @@
 		// Don't force a minimum that the fixed frame cannot hold — a
 		// 200 % zoom at a short window can only fit ~10 rows, and forcing
 		// 12 clipped the bottom rows under the frame.
-		var rows = Math.max(4, Math.floor((fixedFrameH - 26 + 3 * zoom) / pitch()));
+		var rows = Math.max(4, Math.floor((fixedFrameH - 36 + 3 * zoom) / pitch()));
 		mapRows = rows;
 		grid.style.setProperty('--map-rows', String(rows));
 		scroll.style.height = fixedFrameH + 'px';

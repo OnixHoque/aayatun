@@ -620,9 +620,10 @@
         -webkit-overflow-scrolling: touch;
         scrollbar-width: thin;
         scrollbar-color: rgba(34, 36, 38, .35) transparent;
-        padding: 4px;
+        padding: 4px 4px 14px;
         border-radius: 3px;
         background: #e8ecf0;
+        box-sizing: border-box;
     }
 
     .reading-map-scroll::-webkit-scrollbar {
@@ -1435,6 +1436,69 @@
         text-align: left;
     }
 
+
+    /* Daily Juz history card */
+    .juz-history-card { margin-top: 14px; gap: 10px; }
+    .juz-history-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+    #juz-history-sub a { font-weight: 600; color: #4183C4; text-decoration: none; }
+    .juz-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; align-items: start; }
+    .juz-day { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
+    .juz-day-juz { font-size: 9px; line-height: 1.1; font-weight: 700; opacity: .55; text-align: center; white-space: nowrap; }
+    .juz-day-ring { position: relative; width: 40px; height: 40px; margin: 0 auto; flex: 0 0 auto; }
+    .juz-day-ring svg { transform: rotate(-90deg); overflow: visible; display: block; width: 40px; height: 40px; }
+    .juz-day-track { stroke: rgba(0,0,0,.12); }
+    .juz-day-bar { stroke: #4183C4; color: #4183C4; transition: stroke-dashoffset .25s ease; }
+    @supports (color: color-mix(in srgb, white 8%, transparent)) {
+      .juz-day-bar { filter: drop-shadow(0 0 .18rem color-mix(in srgb, currentColor 45%, transparent)); }
+    }
+    .juz-day-pct { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 100%; display: flex; align-items: center; justify-content: center; font-size: 8px; font-weight: 700; line-height: 1; color: rgba(0,0,0,.62); text-align: center; pointer-events: none; }
+    .juz-day-name { font-size: 10px; line-height: 1.2; opacity: .62; text-align: center; white-space: nowrap; }
+    .juz-day-num { font-size: 9px; line-height: 1.1; opacity: .45; text-align: center; white-space: nowrap; }
+    .juz-day.is-today .juz-day-name { font-weight: 700; opacity: .9; }
+    .juz-day.is-complete .juz-day-bar { stroke: #21a35b; color: #21a35b; }
+    .juz-heat { display: block; }
+    .juz-heat[hidden] { display: none !important; }
+    .juz-heat-inner { max-width: 100%; display: flex; flex-direction: column; align-items: center; }
+    .juz-heat-scroll { overflow: visible; max-width: 100%; padding-bottom: 2px; }
+    @media (max-width: 860px) {
+      .juz-heat-scroll { overflow-x: auto; overflow-y: hidden; -webkit-overflow-scrolling: touch; }
+    }
+    .juz-heat-months { display: grid; grid-template-columns: repeat(var(--juz-weeks, 53), 10px); gap: 2px; margin-left: 28px; margin-bottom: 4px; font-size: 10px; opacity: .55; min-height: 14px; width: calc(var(--juz-weeks, 53) * 12px - 2px); overflow: visible; }
+    .juz-heat-months span { white-space: nowrap; width: 0; overflow: visible; display: block; }
+    .juz-heat-row { display: flex; gap: 4px; align-items: flex-start; width: max-content; }
+    .juz-heat-days { width: 24px; flex: 0 0 24px; display: grid; grid-template-rows: repeat(7, 10px); gap: 2px; font-size: 9px; opacity: .55; line-height: 10px; margin-top: 0; }
+    .juz-heat-grid { display: grid; grid-auto-flow: column; grid-template-rows: repeat(7, 10px); grid-template-columns: repeat(var(--juz-weeks, 53), 10px); gap: 2px; padding-bottom: 4px; width: max-content; }
+    .juz-heat-cell { width: 10px; height: 10px; border-radius: 2px; background: rgba(0,0,0,.08); }
+    .juz-heat-cell[data-l="1"] { background: #9be9a8; }
+    .juz-heat-cell[data-l="2"] { background: #40c463; }
+    .juz-heat-cell[data-l="3"] { background: #30a14e; }
+    .juz-heat-cell[data-l="4"] { background: #216e39; }
+    .juz-heat-cell.future { background: transparent; }
+    .juz-heat-cell.today { outline: 1px solid rgba(65,131,196,.7); outline-offset: 1px; }
+    .juz-heat-cell.sel { outline: 2px solid #4183C4; outline-offset: 1px; }
+    .juz-heat-footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; width: 100%; max-width: 100%; }
+    .juz-heat-legend { display: flex; align-items: center; justify-content: flex-end; gap: 4px; font-size: 10px; opacity: .7; flex: 0 0 auto; }
+    .juz-heat-legend .juz-heat-cell { width: 10px; height: 10px; flex: 0 0 auto; }
+    .juz-heat-readout { margin: 0; min-height: 1.2em; font-size: 12px; opacity: .72; }
+
+    html.dark-theme .juz-day-track { stroke: rgba(255,255,255,.14); }
+    html.dark-theme .juz-day-pct { color: rgba(255,255,255,.72); }
+    html.dark-theme .juz-day-num { opacity: .55; }
+    html.dark-theme .juz-heat-cell { background: #2d333b; }
+    html.dark-theme .juz-heat-cell[data-l="1"] { background: #0e4429; }
+    html.dark-theme .juz-heat-cell[data-l="2"] { background: #006d32; }
+    html.dark-theme .juz-heat-cell[data-l="3"] { background: #26a641; }
+    html.dark-theme .juz-heat-cell[data-l="4"] { background: #39d353; }
+    html.dark-theme .juz-heat-cell.future { background: transparent; }
+    html.dark-theme .juz-history-more { color: #7cb7f7; }
+
+    @media (max-width: 560px) {
+      .juz-history-head { flex-direction: column; align-items: flex-start; }
+      .juz-week { gap: 4px; }
+      .juz-day-ring { width: 36px; height: 36px; }
+      .juz-day-ring svg { width: 36px; height: 36px; }
+      .juz-day-pct { font-size: 8px; }
+    }
 </style>
 {% endblock head_extra %}
 
@@ -1539,7 +1603,32 @@
 				</div>
 				<div id="reading-map-theme-legend" class="reading-map-theme-legend" hidden></div>
 			</div>
-			<div id="reading-map-theme-attribution" class="reading-map-theme-attribution" hidden>Verse themes: AI-assisted (Aayatun)</div>
+			<div id="reading-map-theme-attribution" class="reading-map-theme-attribution" hidden></div>
+
+			<div class="reading-map-card juz-history-card" id="juz-history-card">
+				<div class="juz-history-head">
+					<div>
+						<div class="reading-map-card-title">Daily Juz reading</div>
+						<p class="reading-map-card-text" id="juz-history-sub">Your last 7 days of Juz progress.</p>
+					</div>
+				</div>
+				<div class="juz-week" id="juz-week" aria-label="Last 7 days Juz progress"></div>
+				<div id="juz-history-heat" class="juz-heat">
+					<div class="juz-heat-inner">
+						<div class="juz-heat-scroll">
+							<div class="juz-heat-months" id="juz-heat-months"></div>
+							<div class="juz-heat-row">
+								<div class="juz-heat-days" aria-hidden="true"><span></span><span>Mon</span><span></span><span>Wed</span><span></span><span>Fri</span><span></span></div>
+								<div class="juz-heat-grid" id="juz-heat-grid" role="img" aria-label="Last 365 days of Juz reading"></div>
+							</div>
+						</div>
+						<div class="juz-heat-footer" id="juz-heat-footer">
+							<p class="juz-heat-readout" id="juz-heat-readout" aria-live="polite">Tap a day for details.</p>
+							<div class="juz-heat-legend"><span>Less</span><i class="juz-heat-cell" data-l="0"></i><i class="juz-heat-cell" data-l="1"></i><i class="juz-heat-cell" data-l="2"></i><i class="juz-heat-cell" data-l="3"></i><i class="juz-heat-cell" data-l="4"></i><span>More</span></div>
+						</div>
+					</div>
+				</div>
+			</div>
 </div>
 	<div id="map-fullscreen-modal" class="ui modal" role="dialog" aria-modal="true" aria-label="Quran Exploration Map">
 		<i class="close icon" aria-hidden="true"></i>
@@ -1575,9 +1664,11 @@
 {% block js %}
 <meta name="aayatun-api-token" content="{{ api_token }}">
 <script>window.AAYATUN_PAGE_BOUNDS = {{ page_bounds|tojson }};</script>
+<script>window.AAYATUN_JUZ_PAGES = {{ juz_pages|tojson }};</script>
 <script>window.AAYATUN_THEMES = {{ theme_data|tojson }};</script>
 <script>window.AAYATUN_MAP_INPAGE = true;</script>
 <script defer src="{{ url_for('static', filename='js/reading-map.js') }}"></script>
+<script defer src="{{ url_for('static', filename='js/juz-history.js') }}"></script>
 {% endblock js %}
 
 {% block scriptcontent %}

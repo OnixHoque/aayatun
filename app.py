@@ -137,6 +137,7 @@ def index():
 def reading_map():
 	return render_template('map.html', surahs=getVerseMaps(),
 		page_bounds=lib.get_page_bounds(), theme_data=lib.get_ayah_themes(),
+		juz_pages=lib.get_juz_pages(),
 		api_token=api_token())
 
 def _forced_verse(value):

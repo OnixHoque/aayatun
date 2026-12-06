@@ -24,6 +24,8 @@
  */
 (function () {
 	var KEY = 'aayatun_juz_day_v1';
+	var HISTORY_KEY = 'aayatun_juz_history_v1';
+	var HISTORY_KEEP = 365;
 	var BITS = 23;
 	var PREFS_KEY = 'prayer-times-v1';
 	var PRAYER_OFFLINE_KEY = 'prayer-times-offline-v1';
@@ -344,6 +346,38 @@
 		return n;
 	}
 
+	function readHistory()
+	{
+		try {
+			var raw = localStorage.getItem(HISTORY_KEY);
+			if (!raw) return { v: 1, days: {} };
+			var obj = JSON.parse(raw);
+			if (!obj || typeof obj !== 'object' || !obj.days || typeof obj.days !== 'object') return { v: 1, days: {} };
+			return { v: 1, days: obj.days };
+		} catch (e) {
+			return { v: 1, days: {} };
+		}
+	}
+
+	function pruneHistoryDays(days)
+	{
+		var keys = Object.keys(days).filter(function (k) { return /^\d+$/.test(k); }).sort();
+		if (keys.length <= HISTORY_KEEP) return days;
+		var out = {};
+		keys.slice(keys.length - HISTORY_KEEP).forEach(function (k) { out[k] = days[k]; });
+		return out;
+	}
+
+	function recordHistory(dayKey, count, total)
+	{
+		if (!dayKey || !(total >= 1)) return;
+		var h = readHistory();
+		var c = Math.max(0, Math.min(+count || 0, total));
+		h.days[String(dayKey)] = c;
+		h.days = pruneHistoryDays(h.days);
+		try { localStorage.setItem(HISTORY_KEY, JSON.stringify(h)); } catch (e) {}
+	}
+
 	function firstUnread(b, total)
 	{
 		for (var i = 0; i < total; i++) {
@@ -364,6 +398,7 @@
 			state.b = (state.b | bit) | 0;
 			writeState(state.b);
 		}
+		recordHistory(state.d || todayInt(), countBits(state.b, total), total);
 		return state;
 	}
 
@@ -415,6 +450,7 @@
 		if (activating) {
 			if (!state) {
 				writeState(1); // page 1
+				recordHistory(todayInt(), 1, pj.pages);
 			} else {
 				markPage(state, 1, pj.pages);
 			}
@@ -523,6 +559,97 @@
 		el.setAttribute('href', href);
 		el.style.display = 'flex';
 	}
+
+	function juzPagesArray()
+	{
+		return Array.isArray(window.AAYATUN_JUZ_PAGES) ? window.AAYATUN_JUZ_PAGES : null;
+	}
+
+	function juzTotal(n)
+	{
+		var pages = juzPagesArray();
+		if (!pages) return 0;
+		var start = pages[n - 1];
+		var next = n < 30 ? pages[n] : 605;
+		var total = next - start;
+		return (total >= 1 && total <= BITS) ? total : 0;
+	}
+
+	function juzStart(n)
+	{
+		var pages = juzPagesArray();
+		if (!pages) return 0;
+		var start = pages[n - 1];
+		return (start >= 1 && start <= 604) ? start : 0;
+	}
+
+	function todayInfo()
+	{
+		var d = islamicDay(Date.now());
+		var n = d.day;
+		var total = juzTotal(n);
+		var start = juzStart(n);
+		var state = readState();
+		var count = (state && total) ? Math.min(countBits(state.b, total), total) : 0;
+		return { key: d.key, juz: n, total: total, start: start, count: count, state: state };
+	}
+
+	function resumeHref(info)
+	{
+		if (!info || !info.start) return '/';
+		var origin = window.location.origin || '';
+		if (!info.state) {
+			return origin + '/page/' + info.start + '?juz=' + info.juz + '&day=' + info.key;
+		}
+		var unread = firstUnread(info.state.b, info.total);
+		if (!unread) return origin + '/page/' + info.start;
+		return origin + '/page/' + (info.start + unread - 1);
+	}
+
+	function infoForKey(dayKey)
+	{
+		var key = parseInt(dayKey, 10);
+		if (!key) return null;
+		var day = key % 100;
+		var juz = (day >= 1 && day <= 30) ? day : 0;
+		var total = juz ? juzTotal(juz) : 0;
+		var start = juz ? juzStart(juz) : 0;
+		var h = readHistory();
+		var count = Math.max(0, Math.min(+((h.days || {})[String(key)] || 0), total || 99));
+		return { key: key, day: day, juz: juz, total: total, start: start, count: total ? Math.min(count, total) : count };
+	}
+
+	function infoForMs(ms)
+	{
+		var d = islamicDay(ms);
+		return infoForKey(d.key);
+	}
+
+	function recentDayInfos(n)
+	{
+		var out = [];
+		var seen = {};
+		var now = Date.now();
+		for (var i = n - 1; i >= 0; i--) {
+			var info = infoForMs(now - i * 86400000);
+			var k = String(info && info.key);
+			if (!info || !info.key || seen[k]) continue;
+			seen[k] = true;
+			out.push({ info: info, daysAgo: i });
+		}
+		return out;
+	}
+
+	window.AayatunJuz = {
+		history: readHistory,
+		today: todayInfo,
+		resumeHref: resumeHref,
+		juzTotal: juzTotal,
+		juzStart: juzStart,
+		infoForKey: infoForKey,
+		infoForMs: infoForMs,
+		recentDayInfos: recentDayInfos
+	};
 
 	function init()
 	{
