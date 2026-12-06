@@ -293,7 +293,7 @@
 		var h = effectiveHijri(effectiveMs, tz);
 		var day = (h && h.d >= 1 && h.d <= 30) ? h.d : 1;
 		var key = (h && h.y) ? (h.y * 10000 + h.m * 100 + h.d) : 0;
-		return { key: key, day: day, tz: tz, maghribKnown: maghribMin != null };
+		return { key: key, day: day, tz: tz, maghribKnown: maghribMin != null, afterMaghrib: afterMaghrib };
 	}
 
 	function todayInt()
@@ -591,7 +591,7 @@
 		var start = juzStart(n);
 		var state = readState();
 		var count = (state && total) ? Math.min(countBits(state.b, total), total) : 0;
-		return { key: d.key, juz: n, total: total, start: start, count: count, state: state };
+		return { key: d.key, juz: n, total: total, start: start, count: count, state: state, afterMaghrib: d.afterMaghrib };
 	}
 
 	function resumeHref(info)

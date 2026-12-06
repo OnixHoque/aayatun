@@ -15,8 +15,14 @@
 		});
 	}
 
+	function dayShiftMs() {
+		if (!window.AayatunJuz || !window.AayatunJuz.today) return 0;
+		var t = window.AayatunJuz.today();
+		return (t && t.afterMaghrib) ? 0 : 86400000;
+	}
+
 	function dateForOffset(daysAgo) {
-		return new Date(Date.now() - daysAgo * 86400000);
+		return new Date(Date.now() - dayShiftMs() - daysAgo * 86400000);
 	}
 
 	function shortWeekday(daysAgo) {
@@ -58,6 +64,9 @@
 		if (!week || !window.AayatunJuz) return;
 		var todayInfo = window.AayatunJuz.today();
 		var todayKey = String(todayInfo && todayInfo.key || '');
+		// Keep weekday labels aligned with the Islamic day boundary (Maghrib),
+		// not Gregorian midnight.
+		var dayShift = (todayInfo && todayInfo.afterMaghrib) ? 0 : 86400000;
 		var html = '';
 		for (var i = 6; i >= 0; i--) {
 			var info = window.AayatunJuz.infoForMs(Date.now() - i * 86400000);
@@ -67,11 +76,14 @@
 			var key = info ? String(info.key) : '';
 			var isToday = key && key === todayKey;
 			var complete = total > 0 && count >= total;
-			var title = fullDate(i) + (juz ? ' — Juz ' + juz : '') + ': ' + count + '/' + (total || '?') + ' pages';
+			var labelDate = new Date(Date.now() - dayShift - i * 86400000);
+			var weekday = (i === 0) ? 'Today' : (i === 1 ? 'Yesterday' : labelDate.toLocaleDateString(undefined, { weekday: 'short' }));
+			var title = labelDate.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }) +
+				(juz ? ' — Juz ' + juz : '') + ': ' + count + '/' + (total || '?') + ' pages';
 			html += '<div class="juz-day' + (isToday ? ' is-today' : '') + (complete ? ' is-complete' : '') + '" title="' + escapeHtml(title) + '">' +
 				'<div class="juz-day-juz">' + (juz ? ('Juz ' + juz) : '') + '</div>' +
 				ringSvg(count, total) +
-				'<div class="juz-day-name">' + escapeHtml(shortWeekday(i)) + '</div>' +
+				'<div class="juz-day-name">' + escapeHtml(weekday) + '</div>' +
 				'</div>';
 		}
 		week.innerHTML = html;
@@ -168,6 +180,13 @@
 				readout.textContent = name + ' — Juz ' + (cell.dataset.juz || '?') + ': ' + (cell.dataset.count || '0') + '/' + (cell.dataset.total || '?') + ' pages read';
 			}
 		});
+		document.addEventListener('click', function (e) {
+			if (grid.contains(e.target)) return;
+			var sel = grid.querySelector('.sel');
+			if (!sel) return;
+			sel.classList.remove('sel');
+			if (readout) readout.textContent = 'Tap a day for details.';
+		});
 	}
 
 	function renderAction() {
@@ -186,7 +205,7 @@
 		} else {
 			linkText = 'Resume Juz ' + info.juz;
 		}
-		sub.innerHTML = count + ' of ' + total + ' pages read today. <a href="' + escapeHtml(href) + '">' + escapeHtml(linkText) + '</a>';
+		sub.innerHTML = 'Follows the Hijri calendar. ' + count + ' of ' + total + ' pages read today. <a href="' + escapeHtml(href) + '">' + escapeHtml(linkText) + '</a>';
 	}
 
 	function syncFooterWidth() {
@@ -199,6 +218,13 @@
 		footer.style.maxWidth = '100%';
 	}
 
+	function scrollHeatToEnd() {
+		var heat = q('juz-history-heat');
+		var scroll = heat ? heat.querySelector('.juz-heat-scroll') : null;
+		if (!scroll) return;
+		scroll.scrollLeft = scroll.scrollWidth;
+	}
+
 	function init() {
 		if (!q('juz-history-card')) return;
 		if (!window.AayatunJuz || !Array.isArray(window.AAYATUN_JUZ_PAGES)) return;
@@ -207,6 +233,7 @@
 		renderHeat();
 		wireHeat();
 		syncFooterWidth();
+		scrollHeatToEnd();
 		window.addEventListener('resize', syncFooterWidth);
 	}
 
