@@ -165,10 +165,16 @@ def json_to_html(data: dict) -> Markup:
 
             html.append('<article>')
 
-            # html.append(f'<h3>{word}</h3>') 
+            # html.append(f'<h3>{word}</h3>')
             # <h2 style="font-size: 250%; font-family: 'Scheherazade', serif; padding-top: 20px;"> {{ x[0] }} </h2>
-            arabic, pron = re.match(r"^(.*?)\s*\((.*?)\)$", word).groups()
-            html.append(f'''<h4 style="font-size: 250%; font-family: 'Scheherazade', serif; padding-top: 20px;">{arabic} <span style="font-family: 'Open Sans'; font-size: 0.35em"> ({pron}) </span></h4>''')
+            m = re.match(r"^(.*?)\s*\((.*?)\)(.*)$", word, re.DOTALL)
+            if m:
+                arabic, pron, trailing = m.group(1), m.group(2), m.group(3).strip()
+                tail_html = f' <span style="font-family: \'Open Sans\'; font-size: 0.35em">{trailing}</span>' if trailing else ''
+                html.append(f'''<h4 style="font-size: 250%; font-family: 'Scheherazade', serif; padding-top: 20px;">{arabic} <span style="font-family: 'Open Sans'; font-size: 0.35em"> ({pron}) </span>{tail_html}</h4>''')
+            else:
+                # No "(pron)" form (e.g. a grouped/summary entry); render as-is.
+                html.append(f'''<h4 style="font-size: 250%; font-family: 'Scheherazade', serif; padding-top: 20px;">{word}</h4>''')
             html.append('<dl>')
             html.append(
                 '<div >'
