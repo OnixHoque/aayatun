@@ -974,14 +974,83 @@
 		});
 	}
 
+	function normAr(s) {
+		return String(s || '')
+			.replace(/[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u200C\u200D\u06DF\u06E0-\u06E4\u06E7\u06E8\u06EA-\u06ED\u08D3-\u08FF\uFE70-\uFE7F]/g, '')
+			.replace(/[ٱأإآٲٳٵ]/g, 'ا')
+			.replace(/ء/g, '')
+			.replace(/ؤ/g, 'و')
+			.replace(/ئ/g, 'ي')
+			.replace(/ى/g, 'ي')
+			.replace(/ة/g, 'ه')
+			.replace(/\s+/g, '')
+			.trim();
+	}
+
 	function openRoot(indexEl) {
 		var roots = document.getElementsByName('root_index');
 		var i = Array.prototype.indexOf.call(roots, indexEl);
 		if (i < 0) return;
+		var row = indexEl.closest ? indexEl.closest('tr') : null;
+		var wordCell = row ? row.querySelector('[name="word_index"]') : null;
+		var wordText = normAr(wordCell ? wordCell.textContent : indexEl.getAttribute('data-word'));
+		var rootText = normAr(indexEl.textContent);
+
 		ensureSection('defs').then(function () {
 			var defs = document.getElementsByName('root_details');
-			if (!defs[i]) return;
-			showDetails('Word Definition', defs[i].outerHTML);
+			if (!defs.length) {
+				showDetails('Word Definition', '<p style="text-align:center;padding:20px;color:#666;">No definition found for this word.</p>');
+				return;
+			}
+
+			// Which occurrence of this word (among clickable roots) was clicked?
+			var match = null;
+			if (wordText) {
+				var occ = 0;
+				for (var k = 0; k < i; k++) {
+					var rRow = roots[k].closest ? roots[k].closest('tr') : null;
+					var rWord = rRow ? rRow.querySelector('[name="word_index"]') : null;
+					if (normAr(rWord ? rWord.textContent : '') === wordText) occ++;
+				}
+
+				// Match by Arabic word (h2) using the same occurrence index.
+				var seen = 0;
+				for (var j = 0; j < defs.length; j++) {
+					var h2 = defs[j].querySelector('h2');
+					if (normAr(h2 ? h2.textContent : '') === wordText) {
+						if (seen === occ) { match = defs[j]; break; }
+						seen++;
+					}
+				}
+			}
+
+			// Fallback: match by root text when word strings differ across sources.
+			if (!match && rootText) {
+				var rootOcc = 0;
+				for (var k2 = 0; k2 < i; k2++) {
+					if (normAr(roots[k2].textContent) === rootText) rootOcc++;
+				}
+				seen = 0;
+				for (var j2 = 0; j2 < defs.length; j2++) {
+					var h4 = defs[j2].querySelector('h4');
+					var h4t = normAr(h4 ? h4.textContent : '');
+					if (h4t.indexOf('(' + rootText + ')') !== -1) {
+						if (seen === rootOcc) { match = defs[j2]; break; }
+						seen++;
+					}
+				}
+			}
+
+			// Last resort: positional, only when the two lists line up 1:1.
+			if (!match && defs.length === roots.length && defs[i]) {
+				match = defs[i];
+			}
+
+			if (!match) {
+				showDetails('Word Definition', '<p style="text-align:center;padding:20px;color:#666;">No definition found for this word.</p>');
+				return;
+			}
+			showDetails('Word Definition', match.outerHTML);
 		});
 	}
 
