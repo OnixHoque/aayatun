@@ -24,14 +24,14 @@
 <style>
 	#control-btns {
 		position: relative;
-		/* Desktop: pills straddle the row's top edge; borderline invisible. */
-		margin-top: 28px;
+		/* Room for the centered pills above the button row. */
+		margin-top: 34px;
 	}
 	.theme-pill-row {
 		position: absolute;
 		left: 50%;
-		top: 0;
-		transform: translate(-50%, -50%);
+		bottom: 100%;
+		transform: translateX(-50%);
 		display: inline-flex;
 		align-items: center;
 		justify-content: center;
@@ -39,6 +39,7 @@
 		z-index: 1;
 		width: max-content;
 		max-width: calc(100% - 16px);
+		margin-bottom: 6px;
 	}
 	.theme-pill {
 		display: inline-flex;

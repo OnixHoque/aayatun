@@ -94,17 +94,17 @@
 {% block content3 %}
 <div id="theme-menu-popup" class="ui flowing pointing popup" role="menu" aria-label="Choose a theme">
 	<div class="theme-menu">
+		<a class="theme-menu-item" href="{{ url_for('index') }}" role="menuitem">
+			<i class="left arrow icon theme-menu-arrow" aria-hidden="true"></i>
+			<span class="theme-menu-name">Home Page</span>
+		</a>
+		<div class="theme-menu-divider" role="separator"></div>
 		{% for t in all_themes %}
 		<a class="theme-menu-item{% if t.id == theme_id %} active{% endif %}" href="{{ url_for('theme_page', theme_id=t.id) }}" role="menuitem"{% if t.id == theme_id %} aria-current="page"{% endif %}>
 			<i class="circle icon theme-menu-dot" style="color: {{ t.color }}" aria-hidden="true"></i>
 			<span class="theme-menu-name">{{ t.name }}</span>
 		</a>
 		{% endfor %}
-		<div class="theme-menu-divider" role="separator"></div>
-		<a class="theme-menu-item" href="{{ url_for('index') }}" role="menuitem">
-			<i class="left arrow icon theme-menu-arrow" aria-hidden="true"></i>
-			<span class="theme-menu-name">Home Page</span>
-		</a>
 	</div>
 </div>
 {% endblock %}
