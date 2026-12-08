@@ -557,9 +557,16 @@
 			'surah-view-en': '/tafsir/en/' + d.surah
 		};
 		Object.keys(views).forEach(function (id) {
-			var btn = byId(id);
-			if (!btn) return;
-			btn.onclick = function () {
+			var el = byId(id);
+			if (!el) return;
+			if (el.tagName === 'A') el.href = views[id];
+			el.onclick = function (e) {
+				if (window.self !== window.top) {
+					if (e && e.preventDefault) e.preventDefault();
+					window.parent.location.href = views[id];
+					return false;
+				}
+				if (el.tagName === 'A') return; // let the normal link + AayatunNav capture handle it
 				if (window.AayatunNav) window.AayatunNav.go(views[id]);
 				else window.parent.location.href = views[id];
 			};

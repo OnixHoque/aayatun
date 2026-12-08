@@ -741,7 +741,8 @@ html.dark-theme .more-apps-icon {
 
 /* Theme page title → theme picker pointing popup. A compact vertical menu
    with the twelve themes (current one marked), a separator and Home Page. */
-#theme-menu-popup.ui.popup {
+#theme-menu-popup.ui.popup,
+#surah-menu-popup.ui.popup {
 	padding: 6px;
 	border-radius: 12px;
 	max-width: calc(100vw - 24px);
@@ -803,17 +804,23 @@ html.dark-theme .more-apps-icon {
 	margin: 5px 6px;
 }
 
-html.dark-theme #theme-menu-popup.ui.popup {
+html.dark-theme #theme-menu-popup.ui.popup,
+html.dark-theme #surah-menu-popup.ui.popup {
 	background: rgb(44, 44, 44);
 	color: rgba(255, 255, 255, .87);
 	border-color: rgba(80, 80, 80, .8);
 	box-shadow: 0 8px 24px rgba(0, 0, 0, .45);
 }
 
-html.dark-theme #theme-menu-popup.ui.popup:before {
+html.dark-theme #theme-menu-popup.ui.popup:before,
+html.dark-theme #surah-menu-popup.ui.popup:before {
 	background: rgb(44, 44, 44) !important;
 	border-color: rgba(80, 80, 80, .8) !important;
 	box-shadow: -1px -1px 0 0 rgba(80, 80, 80, .8) !important;
+}
+
+html.dark-theme #surah-menu-popup.ui.top.popup:before {
+	box-shadow: 1px 1px 0 0 rgba(80, 80, 80, .8) !important;
 }
 
 html.dark-theme .theme-menu-item {

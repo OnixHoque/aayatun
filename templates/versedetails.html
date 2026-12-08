@@ -24,17 +24,23 @@
 <style>
 	#control-btns {
 		position: relative;
-		/* Desktop: pill straddles the row's top edge; borderline invisible. */
-		margin-top: 22px;
+		/* Desktop: pills straddle the row's top edge; borderline invisible. */
+		margin-top: 28px;
 	}
 	.theme-pill-row {
-		display: contents;
+		position: absolute;
+		left: 50%;
+		top: 0;
+		transform: translate(-50%, -50%);
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 6px;
+		z-index: 1;
+		width: max-content;
+		max-width: calc(100% - 16px);
 	}
 	.theme-pill {
-		position: absolute;
-		left: 8px;
-		top: 0;
-		transform: translateY(-50%);
 		display: inline-flex;
 		align-items: center;
 		gap: 5px;
@@ -47,12 +53,8 @@
 		font-family: 'Open Sans';
 		line-height: 1.15;
 		white-space: nowrap;
-		z-index: 1;
 		cursor: pointer;
 		text-decoration: none;
-	}
-	.theme-pill:hover {
-		border-color: #4183C4;
 	}
 	.theme-pill:focus-visible {
 		outline: 2px solid #4183C4;
@@ -65,6 +67,17 @@
 		flex: 0 0 auto;
 		box-shadow: 0 0 0 1px rgba(0, 0, 0, .18);
 	}
+	.surah-pill {
+		appearance: none;
+		-webkit-appearance: none;
+	}
+	.surah-menu {
+		min-width: 150px;
+	}
+	.surah-menu .theme-menu-item {
+		padding: 7px 10px;
+		font-size: 85%;
+	}
 	.verse-btn-row {
 		text-align: right;
 		border-top: none;
@@ -74,21 +87,20 @@
 		border-color: rgba(255, 255, 255, .22);
 		background: rgb(27, 28, 29);
 	}
-	html.dark-theme .theme-pill:hover {
-		border-color: #9CC4FF;
-	}
+
 	@media (max-width: 767px) {
 		#control-btns {
 			margin-top: 8px;
 		}
 		.theme-pill-row {
-			display: block;
-			text-align: left;
-			margin-bottom: 4px;
-		}
-		.theme-pill {
 			position: static;
 			transform: none;
+			display: flex;
+			flex-wrap: wrap;
+			justify-content: center;
+			margin-bottom: 10px;
+			width: auto;
+			max-width: none;
 		}
 		.verse-btn-row {
 			padding-top: 0;
@@ -139,7 +151,7 @@
 <a id="prev-arrow" class="ui icon basic huge left floated button" href="{{ url_for('details', surah=details['prev'][0], verse=details['prev'][1]) }}" onclick="return navigateVerse(this.href, 'prev', event)"><i class="left arrow icon"></i></a>
 </div>
 
-<div class="header item" style="font-size: 200%; display: inline-block; text-align: middle;">
+<div class="header item" style="font-size: 200%; display: inline-block; text-align: center;">
 <a href="{{ url_for('index') }}" style="font-family: Merriweather;">Quran</a> <a id="surah-verse-link" style="font-family: Merriweather;" href="{{ url_for('details', surah=details['surah'], verse=1) }}">{{ details['surah'] }}:{{ details['verse'] }}</a>
 </div>
 <div class="item">
@@ -318,15 +330,20 @@
     		<p style="width: 100%; font-size: 80%; color: gray; text-align: center; padding-bottom: 30px;"> [Source: <a href="https://everyayah.com/data/getfile.php" target="_blank">Verse By Verse Quran MP3 Project</a>] </p>
     	</div>
     	<div id="control-btns" style="position: relative; margin-bottom: 20px">
-			{% if surah_themes and surah_themes.verses %}
-			{% set _tid = surah_themes.verses[details['verse'] - 1] %}
-			{% set _theme = surah_themes.themes[_tid] %}
 			<div class="theme-pill-row">
+				{% if surah_themes and surah_themes.verses %}
+				{% set _tid = surah_themes.verses[details['verse'] - 1] %}
+				{% set _theme = surah_themes.themes[_tid] %}
 				<a id="theme-pill" class="theme-pill" role="status" aria-live="polite" href="{{ url_for('theme_page', theme_id=_tid) }}?v={{ details['surah'] }}:{{ details['verse'] }}" title="All “{{ _theme['name'] }}” verses (AI-assisted)" onclick="if (window.self !== window.top) { if (window.AayatunNav) { window.AayatunNav.go(this.href); } else { window.parent.location.href = this.href; } return false; }">
 					<i class="theme-pill-dot" aria-hidden="true" style="background: {{ _theme['color'] }}"></i>
 					<span id="theme-pill-name">{{ _theme['name'] }}</span>
 				</a>
+				{% endif %}
+				<button id="surah-pill" type="button" class="theme-pill surah-pill" aria-haspopup="true" aria-expanded="false" aria-controls="surah-menu-popup" title="Comprehensive surah reading">
+					<span id="surah-name-label">{{ details['surah_name'] }}</span>
+				</button>
 			</div>
+			{% if surah_themes and surah_themes.verses %}
 			<script>
 			// Keep the pill in step with the swipe carousel (no page reload).
 			(function () {
@@ -351,30 +368,7 @@
 			})();
 			</script>
 			{% endif %}
-
 			<div class="verse-btn-row">
-    		<span id="more-controls" style="display: none;">
-    			<span style="font-size: .8em; color: gray; text-align: center; padding-right: 30px;">Surah <span id="surah-name-label">{{ details['surah_name'] }}</span></span>
-    			<span style="display: inline-block;">
-	    			<button id="surah-view-arabic" data-loading style="font-family: 'Open Sans' font-size: 90%;" class="circular ui tiny basic icon button" onclick="window.parent.location.href ='{{ url_for('arabic_fulltext', surah=details['surah']) }}'">
-						Arabic
-					</button>
-					<button id="surah-view-translation" data-loading style="font-family: 'Open Sans' font-size: 90%; " class="circular ui tiny basic icon button" onclick="window.parent.location.href ='{{ url_for('translation', surah=details['surah']) }}'">
-						Translation
-					</button>
-					<button id="surah-view-bn" data-loading style="font-family: 'Open Sans' font-size: 90%; " class="circular ui tiny basic icon button"  onclick="window.parent.location.href ='{{ url_for('bn_tafsir', surah=details['surah']) }}'">
-						Tafsir (Bn)
-					</button>
-					<button id="surah-view-en" data-loading style="font-family: 'Open Sans' font-size: 90%; " class="circular ui tiny basic icon button" onclick="window.parent.location.href ='{{ url_for('en_tafsir', surah=details['surah']) }}'">
-						Tafsir (En)
-					</button>
-				<i class="icon close" style="cursor: pointer;" onclick="$('#more-controls').fadeOut(180); ['#more-btn','#play-btn','#share-btn','#tajweed-toggle-btn','#mushaf-jump-btn','#verse-quiz-btn','#reel-btn','#theme-pill'].forEach(function(id){ $(id).fadeIn(180); })"></i>
-				</span>
-
-    		</span>
-			<button id="more-btn" data-tooltip="Comprehensive Reading" class="circular ui basic icon button" onclick="['#more-btn','#play-btn','#share-btn','#tajweed-toggle-btn','#mushaf-jump-btn','#verse-quiz-btn','#reel-btn','#theme-pill'].forEach(function(id){ $(id).fadeOut(180); }); $('#more-controls').fadeIn(180);">
-			  <i class="icon ellipsis horizontal"></i>
-			</button>
 	    	<button id="share-btn" data-tooltip="Share this ayah" class="circular ui basic icon button" onclick="shareVerse()">
 			  <i class="icon share alternate"></i>
 			</button>
@@ -881,8 +875,41 @@
 	</div>
 
 	<br>
+
+<div id="surah-menu-popup" class="ui flowing pointing popup" role="menu" aria-label="Open surah reading view">
+	<div class="theme-menu surah-menu">
+		<a id="surah-view-arabic" class="theme-menu-item" role="menuitem" data-loading href="{{ url_for('arabic_fulltext', surah=details['surah']) }}" onclick="if(window.self!==window.top){window.parent.location.href=this.href;return false;}">Arabic</a>
+		<a id="surah-view-translation" class="theme-menu-item" role="menuitem" data-loading href="{{ url_for('translation', surah=details['surah']) }}" onclick="if(window.self!==window.top){window.parent.location.href=this.href;return false;}">Translation</a>
+		<a id="surah-view-bn" class="theme-menu-item" role="menuitem" data-loading href="{{ url_for('bn_tafsir', surah=details['surah']) }}" onclick="if(window.self!==window.top){window.parent.location.href=this.href;return false;}">Tafsir (Bn)</a>
+		<a id="surah-view-en" class="theme-menu-item" role="menuitem" data-loading href="{{ url_for('en_tafsir', surah=details['surah']) }}" onclick="if(window.self!==window.top){window.parent.location.href=this.href;return false;}">Tafsir (En)</a>
+	</div>
+</div>
 {% endblock %}
 
 {% block scriptcontent %}
 	setValues(pages.VERSE_DETAILS, "{{details['surah']}}:{{details['verse']}}");
+
+	(function () {
+		if (!window.jQuery || !jQuery.fn || !jQuery.fn.popup) return;
+		var $btn = jQuery('#surah-pill');
+		if (!$btn.length) return;
+		$btn.popup({
+			popup: jQuery('#surah-menu-popup'),
+			on: 'click',
+			position: 'bottom left',
+			lastResort: 'top left',
+			exclusive: true,
+			hoverable: false,
+			distanceAway: 8,
+			movePopup: true,
+			onShow: function () { $btn.attr('aria-expanded', 'true'); },
+			onHide: function () { $btn.attr('aria-expanded', 'false'); }
+		});
+		jQuery('#surah-menu-popup').on('click', 'a', function () {
+			$btn.popup('hide');
+		});
+		window.addEventListener('pageshow', function () {
+			if (jQuery.fn.popup) $btn.popup('hide');
+		});
+	})();
 {% endblock %}
