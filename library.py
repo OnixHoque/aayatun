@@ -815,6 +815,9 @@ class RootDefAdder:
 
 	def add_root_def(self, item):
 		item['root_def'] = self.get_root_def(item['root'])
+		root = item.get('root') or ''
+		key = _reel_norm_root(root)
+		item['v2_root_meaning'] = _reel_root_meanings().get(key, '') if key else ''
 		return item
 
 	def add_slash_in_definions(self, item):
@@ -843,28 +846,51 @@ class RootDefAdder:
 			
 
 	def add_missing_definitions(self):
-		"""Fill definition gaps from v2 root meanings so every root-word with a
-		known root meaning has a definition block (the WFW root popup reads these)."""
+		"""Fill definition gaps from v2 root meanings so every root-word has a
+		definition block (the WFW root popup reads these), in verse order."""
 		defs = list(self.details.get('definitions') or [])
 		def norm_word(s):
-			s = re.sub(r'[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u200C\u200D\u06DF\u06E0-\u06E4\u06E7\u06E8\u06EA-\u06ED\u08D3-\u08FF\uFE70-\uFE7F]', '', str(s or ''))
+			s = re.sub(r'[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u200C\u200D\u06DF\u06E0-\u06E4\u06E7\u06E8-\u06ED\u08D3-\u08FF\uFE70-\uFE7F]', '', str(s or ''))
 			s = re.sub(r'[ٱأإآٲٳٵ]', 'ا', s)
 			s = s.replace('ء', '').replace('ؤ', 'و').replace('ئ', 'ي').replace('ى', 'ي').replace('ة', 'ه')
 			return re.sub(r'\s+', '', s).strip()
-		have = {norm_word(x[0]) for x in defs if x and len(x) > 0}
+		by_word = {}
+		for i, x in enumerate(defs):
+			if not x or len(x) < 1:
+				continue
+			by_word.setdefault(norm_word(x[0]), []).append(i)
+		used = set()
 		v2 = _reel_root_meanings()
-		for w in (self.details.get('wordforword') or []):
-			root = w.get('2') or ''
-			if root == '-' or not root:
-				continue
-			nw = norm_word(w.get('0'))
-			if not nw or nw in have:
-				continue
-			key = _reel_norm_root(root)
-			v2_meaning = v2.get(key, '') if key else ''
-			defs.append((w.get('0', ''), w.get('1', ''), root, '', v2_meaning))
-			have.add(nw)
-		self.details['definitions'] = defs
+		root_words = [(w.get('0', ''), w.get('1', ''), w.get('2') or '') for w in (self.details.get('wordforword') or []) if (w.get('2') or '') not in ('', '-')]
+		result = []
+		for aw, meaning, root in root_words:
+			nw = norm_word(aw)
+			found = None
+			for di in by_word.get(nw, []):
+				if di not in used:
+					used.add(di)
+					found = defs[di]
+					break
+			if found is None:
+				# fallback: match by normalized root when word forms differ
+				key = _reel_norm_root(root)
+				for di, x in enumerate(defs):
+					if di in used or not x or len(x) < 3:
+						continue
+					if key and _reel_norm_root(x[2]) == key:
+						used.add(di)
+						found = x
+						break
+			if found is None:
+				key = _reel_norm_root(root)
+				v2_meaning = v2.get(key, '') if key else ''
+				found = (aw, meaning, root, '', v2_meaning)
+			result.append(found)
+		# Keep any existing defs that didn't map to a root-word (rare).
+		for i, x in enumerate(defs):
+			if i not in used:
+				result.append(x)
+		self.details['definitions'] = result
 
 	def update(self):
 		for i in range(len(self.details['morph'])):

@@ -24,6 +24,13 @@
 
 		    {% endfor %}
 
+		    {% set v2 = x.get('v2_root_meaning', '') %}
+		    {% if v2 %}
+		    <div style="padding: 0 10%; margin: 10px 0;">
+		    	<p style="font-size: 90%; margin-top: 8px;">[From <a href="https://studyquran.org/PRL/PRLonline.htm" target="_blank" rel="noopener">StudyQuran.org</a> through Lisan App]: {{ v2 }}</p>
+		    </div>
+		    {% endif %}
+
 		    {% if (x['root_def']) %}
 			<div>
 				<br>
