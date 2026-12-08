@@ -842,11 +842,36 @@ class RootDefAdder:
 			self.details['ai_explanation'] = ''
 			
 
+	def add_missing_definitions(self):
+		"""Fill definition gaps from v2 root meanings so every root-word with a
+		known root meaning has a definition block (the WFW root popup reads these)."""
+		defs = list(self.details.get('definitions') or [])
+		def norm_word(s):
+			s = re.sub(r'[\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06ED\u0640\u200C\u200D\u06DF\u06E0-\u06E4\u06E7\u06E8\u06EA-\u06ED\u08D3-\u08FF\uFE70-\uFE7F]', '', str(s or ''))
+			s = re.sub(r'[ٱأإآٲٳٵ]', 'ا', s)
+			s = s.replace('ء', '').replace('ؤ', 'و').replace('ئ', 'ي').replace('ى', 'ي').replace('ة', 'ه')
+			return re.sub(r'\s+', '', s).strip()
+		have = {norm_word(x[0]) for x in defs if x and len(x) > 0}
+		v2 = _reel_root_meanings()
+		for w in (self.details.get('wordforword') or []):
+			root = w.get('2') or ''
+			if root == '-' or not root:
+				continue
+			nw = norm_word(w.get('0'))
+			if not nw or nw in have:
+				continue
+			key = _reel_norm_root(root)
+			v2_meaning = v2.get(key, '') if key else ''
+			defs.append((w.get('0', ''), w.get('1', ''), root, '', v2_meaning))
+			have.add(nw)
+		self.details['definitions'] = defs
+
 	def update(self):
 		for i in range(len(self.details['morph'])):
 			self.details['morph'][i] = self.add_root_def(self.details['morph'][i])
 		for i in range(len(self.details['definitions'])):
 			self.details['definitions'][i] = self.add_slash_in_definions(self.details['definitions'][i])
+		self.add_missing_definitions()
 		self.add_ai_explanation()
 		return self.details
 
