@@ -225,145 +225,16 @@
 		scroll.scrollLeft = scroll.scrollWidth;
 	}
 
-	function renderPlot() {
-		var svg = q('juz-plot-svg');
-		var readout = q('juz-plot-readout');
-		if (!svg || !window.AayatunJuz) return;
-		while (svg.firstChild) svg.removeChild(svg.firstChild);
-
-		// Up to 365 days, but start at the first recorded day.
-		var maxDays = 365;
-		var all = [];
-		var todayInfo = window.AayatunJuz.today();
-		var dayShift = (todayInfo && todayInfo.afterMaghrib) ? 0 : 86400000;
-		for (var i = maxDays - 1; i >= 0; i--) {
-			var info = window.AayatunJuz.infoForMs(Date.now() - i * 86400000);
-			var count = info ? (+info.count || 0) : 0;
-			var total = info ? (+info.total || 0) : 20;
-			var juz = info ? info.juz : 0;
-			var d = new Date(Date.now() - dayShift - i * 86400000);
-			all.push({ ago: i, count: count, total: total, juz: juz, date: d, has: count > 0 });
-		}
-		var start = 0;
-		var hasAny = false;
-		for (var s = 0; s < all.length; s++) { if (all[s].has) { start = s; hasAny = true; break; } }
-		// No history yet: show last 14 days so the plot isn't empty.
-		var points = hasAny ? all.slice(start) : all.slice(all.length - 14);
-		var days = points.length;
-		if (days < 2) {
-			points = all.slice(Math.max(0, all.length - 7));
-			days = points.length;
-		}
-		for (var p = 0; p < points.length; p++) points[p].i = p;
-
-		var titleEl = q('juz-plot-title');
-		if (titleEl) {
-			if (!hasAny) {
-				titleEl.textContent = 'Last 14 days';
-			} else {
-				var startDate = points[0].date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-				titleEl.textContent = 'Since ' + startDate;
-			}
-		}
-
-		var NS = 'http://www.w3.org/2000/svg';
-		var rect = svg.getBoundingClientRect();
-		var W = Math.max(320, Math.round(rect.width || 720));
-		var H = Math.max(140, Math.round(rect.height || 220));
-		svg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
-		var L = 38, R = 14, T = 16, B = 34;
-		var maxY = 0;
-		for (var m = 0; m < points.length; m++) if (points[m].count > maxY) maxY = points[m].count;
-		maxY = Math.max(5, Math.ceil(maxY / 5) * 5);
-		var X = function (idx) { return L + idx / (days - 1) * (W - L - R); };
-		var Y = function (v) { return T + (maxY - v) / maxY * (H - T - B); };
-		function add(tag, attrs, text) {
-			var el = document.createElementNS(NS, tag);
-			for (var k in attrs) el.setAttribute(k, String(attrs[k]));
-			if (text !== undefined) el.textContent = text;
-			svg.appendChild(el);
-			return el;
-		}
-
-		for (var g = 0; g <= 4; g++) {
-			var v = Math.round(maxY * g / 4);
-			var y = Y(v);
-			add('line', { x1: L, x2: W - R, y1: y, y2: y, 'class': 'juz-plot-grid' });
-			add('text', { x: 2, y: y + 4, 'class': 'juz-plot-label' }, String(v));
-		}
-
-		var coords = points.map(function (p) { return [X(p.i), Y(p.count)]; });
-		var path = coords.map(function (xy, idx) { return (idx ? 'L' : 'M') + xy[0].toFixed(1) + ' ' + xy[1].toFixed(1); }).join(' ');
-		add('path', { d: path + ' L' + X(days - 1).toFixed(1) + ' ' + (H - B).toFixed(1) + ' L' + L.toFixed(1) + ' ' + (H - B).toFixed(1) + ' Z', 'class': 'juz-plot-area' });
-		add('path', { d: path, 'class': 'juz-plot-line' });
-
-		// X labels: sparse for long ranges, denser for short ones.
-		var step = days > 120 ? 30 : (days > 45 ? 14 : (days > 20 ? 7 : 5));
-		for (var t = 0; t < days - 2; t += step) {
-			var p0 = points[t];
-			var lab = p0.date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-			add('text', { x: X(t), y: H - 8, 'text-anchor': t === 0 ? 'start' : 'middle', 'class': 'juz-plot-x' }, lab);
-		}
-		add('text', { x: X(days - 1), y: H - 8, 'text-anchor': 'end', 'class': 'juz-plot-x' }, 'Today');
-
-		// Small dots (sparse) and interactive marker.
-		points.forEach(function (p, idx) {
-			if (idx % 5 !== 0 && idx !== days - 1) return;
-			add('circle', { cx: X(p.i).toFixed(1), cy: Y(p.count).toFixed(1), r: 3.2, 'class': 'juz-plot-dot' + (p.ago === 0 ? ' is-today' : '') });
-		});
-
-		var marker = add('line', { x1: 0, x2: 0, y1: T, y2: H - B, 'class': 'juz-plot-marker' });
-		var focusDot = add('circle', { cx: 0, cy: 0, r: 5, 'class': 'juz-plot-dot is-today' });
-
-		function select(idx) {
-			idx = Math.max(0, Math.min(days - 1, idx));
-			var p = points[idx];
-			var x = X(p.i);
-			marker.setAttribute('x1', x.toFixed(1));
-			marker.setAttribute('x2', x.toFixed(1));
-			focusDot.setAttribute('cx', x.toFixed(1));
-			focusDot.setAttribute('cy', Y(p.count).toFixed(1));
-			if (readout) {
-				var name = p.date.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
-				readout.textContent = name + ' — Juz ' + (p.juz || '?') + ': ' + p.count + '/' + (p.total || '?') + ' pages read';
-			}
-		}
-
-		function pick(evt) {
-			var rect = svg.getBoundingClientRect();
-			if (!rect.width) return;
-			var px = (evt.clientX - rect.left) / rect.width * W;
-			var idx = Math.round((px - L) / (W - L - R) * (days - 1));
-			select(idx);
-		}
-
-		svg.addEventListener('mousemove', pick);
-		svg.addEventListener('click', pick);
-		svg.addEventListener('touchmove', function (e) {
-			if (e.touches && e.touches[0]) { pick(e.touches[0]); }
-		}, { passive: true });
-		svg.addEventListener('mouseleave', function () { select(days - 1); });
-
-		select(days - 1);
-	}
-
 	function init() {
 		if (!q('juz-history-card')) return;
 		if (!window.AayatunJuz || !Array.isArray(window.AAYATUN_JUZ_PAGES)) return;
 		renderWeek();
 		renderAction();
-		renderPlot();
-		window.addEventListener('resize', function () { renderPlot(); });
-		/*
-		// Juz heatmap (365-day) — commented out in favor of the plot.
-		// To re-enable: restore the heatmap markup in templates/map.html
-		// and swap renderPlot() for the lines below.
 		renderHeat();
 		wireHeat();
 		syncFooterWidth();
 		scrollHeatToEnd();
 		window.addEventListener('resize', syncFooterWidth);
-		*/
 	}
 
 	if (document.readyState === 'loading') {

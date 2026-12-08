@@ -1454,33 +1454,6 @@
     .juz-heat-legend .juz-heat-cell { width: 10px; height: 10px; flex: 0 0 auto; }
     .juz-heat-readout { margin: 0; min-height: 1.2em; font-size: .82rem; opacity: .72; color: inherit; }
 
-    /* Juz reading plot (replaces heatmap by default; heatmap markup is commented out above). */
-    .juz-plot { margin-top: 2px; }
-    .juz-plot-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin: 0 0 8px; }
-    .juz-plot-title { font-size: .88rem; font-weight: 700; color: rgba(0,0,0,.72); }
-    .juz-plot-sub { font-size: .78rem; opacity: .62; }
-    .juz-plot-chart { border: 1px solid rgba(34,36,38,.1); border-radius: 10px; background: rgba(0,0,0,.015); padding: 10px 10px 6px; }
-    .juz-plot-chart svg { display: block; width: 100%; height: clamp(155px, 24vw, 225px); overflow: visible; color: #4183C4; touch-action: pan-y; cursor: crosshair; }
-    .juz-plot-chart svg:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; border-radius: 4px; }
-    .juz-plot .juz-plot-grid { stroke: currentColor; stroke-opacity: .13; stroke-width: 1; vector-effect: non-scaling-stroke; }
-    .juz-plot .juz-plot-area { fill: currentColor; fill-opacity: .10; }
-    .juz-plot .juz-plot-line { fill: none; stroke: currentColor; stroke-width: 2.8; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; }
-    .juz-plot .juz-plot-dot { fill: var(--page-bg, #fff); stroke: currentColor; stroke-width: 2.5; vector-effect: non-scaling-stroke; }
-    .juz-plot .juz-plot-dot.is-today { fill: currentColor; }
-    .juz-plot .juz-plot-marker { stroke: currentColor; stroke-opacity: .45; stroke-dasharray: 4 5; stroke-width: 1.25; vector-effect: non-scaling-stroke; }
-    .juz-plot .juz-plot-label { fill: currentColor; font: 600 14px 'Open Sans', sans-serif; opacity: .72; }
-    .juz-plot .juz-plot-x { fill: rgba(0,0,0,.62); font: 600 13px 'Open Sans', sans-serif; }
-    @media (min-width: 700px) {
-        .juz-plot .juz-plot-label { font: 600 12px 'Open Sans', sans-serif; }
-        .juz-plot .juz-plot-x { font: 600 11px 'Open Sans', sans-serif; }
-    }
-    .juz-plot-readout { margin: 8px 2px 0; min-height: 1.2em; font-size: .82rem; opacity: .72; color: inherit; }
-    html.dark-theme .juz-plot-title { color: rgba(255,255,255,.84); }
-    html.dark-theme .juz-plot-chart { background: rgba(255,255,255,.02); border-color: rgba(255,255,255,.1); }
-    html.dark-theme .juz-plot .juz-plot-x { fill: rgba(255,255,255,.62); }
-    html.dark-theme .juz-plot .juz-plot-dot { fill: #1d1f21; }
-    html.dark-theme .juz-plot-chart svg { color: #64b5f6; }
-
     html.dark-theme .juz-day-track { stroke: rgba(255,255,255,.14); }
     html.dark-theme .juz-day-pct { color: rgba(255,255,255,.72); }
     html.dark-theme .juz-day-num { opacity: .55; }
@@ -1613,7 +1586,6 @@
 					</div>
 				</div>
 				<div class="juz-week" id="juz-week" aria-label="Last 7 days Juz progress"></div>
-				<!-- Juz heatmap (365-day) kept for later; plot is shown for now.
 				<div id="juz-history-heat" class="juz-heat">
 					<div class="juz-heat-inner">
 						<div class="juz-heat-scroll">
@@ -1628,17 +1600,6 @@
 							<div class="juz-heat-legend"><span>Less</span><i class="juz-heat-cell" data-l="0"></i><i class="juz-heat-cell" data-l="1"></i><i class="juz-heat-cell" data-l="2"></i><i class="juz-heat-cell" data-l="3"></i><i class="juz-heat-cell" data-l="4"></i><span>More</span></div>
 						</div>
 					</div>
-				</div>
-				-->
-				<div id="juz-history-plot" class="juz-plot">
-					<div class="juz-plot-head">
-						<span class="juz-plot-title" id="juz-plot-title">Reading history</span>
-						<span class="juz-plot-sub">Pages read per day</span>
-					</div>
-					<div class="juz-plot-chart">
-						<svg id="juz-plot-svg" viewBox="0 0 720 220" role="img" aria-label="Last 30 days of Juz pages read" preserveAspectRatio="none"></svg>
-					</div>
-					<p class="juz-plot-readout" id="juz-plot-readout" aria-live="polite">Tap a point for details.</p>
 				</div>
 			</div>
 </div>
