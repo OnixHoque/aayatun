@@ -266,7 +266,9 @@
 	// the arabic surah view's first .mushaf-ayah. The plain span is always in
 	// the DOM (even with the coloured font on, and in the line layout).
 	function firstVerseText() {
-		var el = document.querySelector('#mushaf-page-table .mushaf-row .mushaf-plain') ||
+		var el = document.querySelector('.mushaf-pane.is-current .mushaf-page-table .mushaf-row .mushaf-plain') ||
+			document.querySelector('#mushaf-page-table .mushaf-row .mushaf-plain') ||
+			document.querySelector('.mushaf-page-table .mushaf-row .mushaf-plain') ||
 			document.querySelector('.mushaf-ayah .mushaf-plain');
 		return el ? (el.textContent || '').trim() : '';
 	}

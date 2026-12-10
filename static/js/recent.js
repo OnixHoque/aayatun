@@ -275,6 +275,7 @@
 	window.AayatunRecent = {
 		list: list,
 		map: map,
+		record: record,
 		clear: function () {
 			try { localStorage.removeItem(KEY); } catch (e) {}
 		},

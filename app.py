@@ -492,12 +492,7 @@ def arabic_fulltext_legacy(surah):
 		if k != 'surah' and not k.startswith('_')}
 	return redirect(url_for('arabic_fulltext', surah=surah, **extra), code=301)
 
-@app.route('/page/<int:page_no>', strict_slashes=False)
-def mushaf_page(page_no):
-	# One Madani mushaf page (1-604), a row per verse; prev/next wrap so the
-	# reading view is circular like the surah pages.
-	if not (1 <= page_no <= 604):
-		abort(404)
+def _mushaf_page_payload(page_no):
 	data = lib.get_mushaf_page(page_no)
 	# Share text: "Al-Baqarah 2:253-256" (one part per surah on the page).
 	parts = []
@@ -514,18 +509,50 @@ def mushaf_page(page_no):
 	# cursor past its last verse.
 	last_row = data['groups'][-1]['rows'][-1]
 	read_index = lib.verse_index(last_row['surah'], last_row['verse'])
+	return {
+		'page': page_no,
+		'prev': data['prev'],
+		'next': data['next'],
+		'groups': data['groups'],
+		'surah_names': data['surah_names'],
+		'lines': lib.get_mushaf_lines(page_no),
+		'page_range': page_range,
+		'overview': lib.get_page_overview(page_no),
+		'share_card': share_card,
+		'share_more': data['count'] > 5,
+		'read_index': read_index,
+		'verse_count': data['count'],
+		'juz': lib.get_page_juz(page_no),
+	}
+
+
+@app.route('/page/<int:page_no>', strict_slashes=False)
+def mushaf_page(page_no):
+	# One Madani mushaf page (1-604), a row per verse; prev/next wrap so the
+	# reading view is circular like the surah pages.
+	if not (1 <= page_no <= 604):
+		abort(404)
+	p = _mushaf_page_payload(page_no)
 	resp = make_response(render_template('mushaf_page.html', page_no=page_no,
-		groups=data['groups'], surah_names=data['surah_names'],
-		lines=lib.get_mushaf_lines(page_no), page_range=page_range,
-		overview=lib.get_page_overview(page_no), share_card=share_card,
-		share_more=data['count'] > 5, read_index=read_index,
-		verse_count=data['count'], prev=data['prev'], nxt=data['next'],
-		juz=lib.get_page_juz(page_no)))
-	# The page is static and the swipe handler prefetches its two neighbours,
-	# so a short private cache makes the next/previous turn instant instead of
-	# waiting for another server round trip.
-	resp.headers['Cache-Control'] = 'private, max-age=300'
-	return resp
+		groups=p['groups'], surah_names=p['surah_names'],
+		lines=p['lines'], page_range=p['page_range'],
+		overview=p['overview'], share_card=p['share_card'],
+		share_more=p['share_more'], read_index=p['read_index'],
+		verse_count=p['verse_count'], prev=p['prev'], nxt=p['next'],
+		juz=p['juz'], api_token=api_token(), page_payload=p))
+	# The HTML carries a per-session API token, so never let a shared cache
+	# store it (see details()/private_page). Page turns are data-driven now.
+	return private_page(resp)
+
+
+# Token-protected page payload for client-side mushaf navigation (3-pane
+# swipe). Same shape the template renders so turns don't need a full reload.
+@app.route('/api/v1/page/<int:page_no>', strict_slashes=False)
+def page_api(page_no):
+	require_api_token()
+	if not (1 <= page_no <= 604):
+		abort(404)
+	return no_store(jsonify(_mushaf_page_payload(page_no)))
 
 @app.route('/theme/<int:theme_id>', strict_slashes=False)
 def theme_page(theme_id):

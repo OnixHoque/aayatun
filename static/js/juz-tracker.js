@@ -648,7 +648,10 @@
 		juzStart: juzStart,
 		infoForKey: infoForKey,
 		infoForMs: infoForMs,
-		recentDayInfos: recentDayInfos
+		recentDayInfos: recentDayInfos,
+		// The mushaf page turns client-side, so it calls this after updating
+		// its <meta name="aayatun-page-juz"> instead of reloading.
+		trackPage: trackPage
 	};
 
 	function init()

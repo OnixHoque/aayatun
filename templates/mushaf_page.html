@@ -9,6 +9,7 @@
 {% block og_description %}{% if overview %}{{ overview.summary|truncate(180) }}{% else %}Page {{ page_no }} of the mushaf, with the Arabic text and translation on Aayatun.{% endif %}{% endblock %}
 
 {% block head_extra %}
+<meta name="aayatun-api-token" content="{{ api_token }}">
 <meta name="aayatun-read" content="page|{{ page_no }}|Page {{ page_no }} &middot; {{ surah_names|join(', ') }}">
 <meta name="aayatun-read-index" content="{{ read_index }}">
 {% if juz %}<meta name="aayatun-page-juz" content="{{ juz.juz }}|{{ juz.page }}|{{ juz.pages }}">{% endif %}
@@ -38,15 +39,15 @@
 
 {% block menu %}
 <div class="item" style="outline: none;">
-<a class="ui icon basic huge left floated button" href="{{ url_for('mushaf_page', page_no=prev) }}"><i class="left arrow icon"></i></a>
+<a id="mushaf-prev-link" class="ui icon basic huge left floated button" href="{{ url_for('mushaf_page', page_no=prev) }}"><i class="left arrow icon"></i></a>
 </div>
 
 <div class="ui header item" style="font-size: 200%; display: inline-block; text-align: center;">
-<a href="{{ url_for('index') }}" style="font-family: Merriweather;">Page {{ page_no }}</a>
+<a id="mushaf-title-link" href="{{ url_for('index') }}" style="font-family: Merriweather;">Page {{ page_no }}</a>
 </div>
 
 <div class="item">
-<a class="ui icon basic right floated huge button" href="{{ url_for('mushaf_page', page_no=nxt) }}"><i class="right arrow icon"></i></a>
+<a id="mushaf-next-link" class="ui icon basic right floated huge button" href="{{ url_for('mushaf_page', page_no=nxt) }}"><i class="right arrow icon"></i></a>
 </div>
 {% endblock %}
 
@@ -62,30 +63,10 @@
 
 	<div class="comprehensive-div mushaf-page" style="margin: 0px 10px">
 	<br>
-	<p class="page-subtitle page-subtitle-lg">Madani Mushaf Page {{ page_no }}</p>
-	<p class="mushaf-page-surahs">{% for g in groups %}{{ g.name }} {% if g.rows[0].verse == g.rows[-1].verse %}{{ g.rows[0].verse }}{% else %}{{ g.rows[0].verse }}-{{ g.rows[-1].verse }}{% endif %}{% if not loop.last %} &middot; {% endif %}{% endfor %}</p>
-	{% if juz %}<p class="mushaf-page-juz">Juz {{ juz.juz }}: (Page {{ juz.page }} of {{ juz.pages }})</p>{% endif %}
+	<p class="page-subtitle page-subtitle-lg" id="mushaf-page-subtitle">Madani Mushaf Page {{ page_no }}</p>
+	<p class="mushaf-page-surahs" id="mushaf-page-surahs">{% for g in groups %}{{ g.name }} {% if g.rows[0].verse == g.rows[-1].verse %}{{ g.rows[0].verse }}{% else %}{{ g.rows[0].verse }}-{{ g.rows[-1].verse }}{% endif %}{% if not loop.last %} &middot; {% endif %}{% endfor %}</p>
+	<p class="mushaf-page-juz" id="mushaf-page-juz"{% if not juz %} style="display:none"{% endif %}>{% if juz %}Juz {{ juz.juz }}: (Page {{ juz.page }} of {{ juz.pages }}){% endif %}</p>
 	<p class="page-hint" id="mushaf-page-hint">Click on the left column (surah:verse) to open verse details for the corresponding verse.</p>
-
-	{% if overview %}
-	<div class="ui fluid styled accordion" id="page-overview" style="text-align: left;">
-		<div class="title">
-			<i class="dropdown icon"></i>
-			<span>Page Overview 🤖</span>
-		</div>
-		<div class="content">
-			{% include 'partials/_ai_notice.html' %}
-			<div class="page-overview-section">
-				<p class="page-overview-label">Context</p>
-				<p class="page-overview-text">{{ overview.context }}</p>
-			</div>
-			<div class="page-overview-section">
-				<p class="page-overview-label">Summary</p>
-				<p class="page-overview-text">{{ overview.summary }}</p>
-			</div>
-		</div>
-	</div>
-	{% endif %}
 
 	<div class="mushaf-controls">
 		{% include 'partials/_mushaf_zoom.html' %}
@@ -105,689 +86,937 @@
 	</div>
 	<p id="qcf-credit" class="qcf-credit" style="display: none;">Colored mushaf font &copy; <a href="https://qurancomplex.gov.sa/" target="_blank">King Fahd Complex</a> &middot; packaged by <a href="https://quran.com" target="_blank">quran.com</a></p>
 
-	<table class="ui very basic unstackable left aligned table" id="mushaf-page-table">
-	{% for g in groups %}
-		<tbody class="mushaf-surah-group" data-surah="{{ g.surah }}">
-		{% if g.start %}
-			<tr class="mushaf-surah-head">
-				<td></td>
-				<td>
-					<div class="mushaf-surah-name">{{ g.name }}</div>
-					{% if g.bismillah %}
-					<div class="mushaf-bismillah">&#xFDFD;</div>
-					{% endif %}
-				</td>
-			</tr>
-		{% endif %}
-		{% for r in g.rows %}
-			<tr class="mushaf-row" data-surah="{{ r.surah }}" data-verse="{{ r.verse }}">
-				<td class="two wide selectable mushaf-verse-no" onclick="showModal({{ r.surah }}, {{ r.verse }})">{{ r.surah }}:{{ r.verse }}</td>
-				<td>
-					<div class="mushaf-ayah" data-page="{{ r.qcf_page }}"><span class="mushaf-plain">{{ r.arabic }}</span><span class="mushaf-qcf">{{ r.codev2 }}</span></div>
-					<div class="extra-translation" style="display: none;">
-						<p class="extra-translation-text" style="font-family: Open Sans;">{{ r.translation }}</p>
+	<div class="mushaf-viewport" id="mushaf-viewport">
+		<div class="mushaf-track" id="mushaf-track">
+			<div class="mushaf-pane" data-pane="prev"></div>
+			<div class="mushaf-pane is-current" data-pane="current" data-page="{{ page_no }}">
+				<div class="mushaf-pane-overview">{% if overview %}
+					<div class="ui fluid styled accordion page-overview" style="text-align: left;">
+						<div class="title">
+							<i class="dropdown icon"></i>
+							<span>Page Overview 🤖</span>
+						</div>
+						<div class="content">
+							{% include 'partials/_ai_notice.html' %}
+							<div class="page-overview-section">
+								<p class="page-overview-label">Context</p>
+								<p class="page-overview-text">{{ overview.context }}</p>
+							</div>
+							<div class="page-overview-section">
+								<p class="page-overview-label">Summary</p>
+								<p class="page-overview-text">{{ overview.summary }}</p>
+							</div>
+						</div>
 					</div>
-				</td>
-			</tr>
-		{% endfor %}
-		</tbody>
-	{% endfor %}
-	</table>
+				{% endif %}</div>
 
-	<div class="mushaf-layout" id="mushaf-layout" dir="rtl" lang="ar">
-	{% for ln in lines %}
-		{% if ln.type == 'header' %}
-		<div class="mushaf-line-head" dir="ltr"><span class="mushaf-surah-name">{{ ln.name }}</span></div>
-		{% elif ln.type == 'basmala' %}
-		<div class="mushaf-line-basmala"><span class="mushaf-bismillah">&#xFDFD;</span></div>
-		{% else %}
-		<div class="mushaf-line" data-endblock="{{ 1 if ln.endblock else 0 }}">{% for seg in ln.segments %}{% if not loop.first %} {% endif %}<span class="mushaf-seg" data-surah="{{ seg.surah }}" data-verse="{{ seg.verse }}" onclick="showModal({{ seg.surah }}, {{ seg.verse }})"><span class="mushaf-plain">{{ seg.text }}</span><span class="mushaf-qcf">{{ seg.glyphs }}</span></span>{% endfor %}</div>
-		{% endif %}
-	{% endfor %}
-	<p class="mushaf-layout-credit">Mushaf layout by <a href="https://github.com/zonetecde/mushaf-layout" target="_blank" rel="noopener">zonetecde/mushaf-layout</a> (ISC) &middot; QPC glyphs &copy; <a href="https://qurancomplex.gov.sa/" target="_blank" rel="noopener">King Fahd Complex</a></p>
+				<table class="ui very basic unstackable left aligned table mushaf-page-table">
+				{% for g in groups %}
+					<tbody class="mushaf-surah-group" data-surah="{{ g.surah }}">
+					{% if g.start %}
+						<tr class="mushaf-surah-head">
+							<td></td>
+							<td>
+								<div class="mushaf-surah-name">{{ g.name }}</div>
+								{% if g.bismillah %}
+								<div class="mushaf-bismillah">&#xFDFD;</div>
+								{% endif %}
+							</td>
+						</tr>
+					{% endif %}
+					{% for r in g.rows %}
+						<tr class="mushaf-row" data-surah="{{ r.surah }}" data-verse="{{ r.verse }}">
+							<td class="two wide selectable mushaf-verse-no" onclick="showModal({{ r.surah }}, {{ r.verse }})">{{ r.surah }}:{{ r.verse }}</td>
+							<td>
+								<div class="mushaf-ayah" data-page="{{ r.qcf_page }}"><span class="mushaf-plain">{{ r.arabic }}</span><span class="mushaf-qcf">{{ r.codev2 }}</span></div>
+								<div class="extra-translation" style="display: none;">
+									<p class="extra-translation-text" style="font-family: Open Sans;">{{ r.translation }}</p>
+								</div>
+							</td>
+						</tr>
+					{% endfor %}
+					</tbody>
+				{% endfor %}
+				</table>
+
+				<div class="mushaf-layout mushaf-layout-view" dir="rtl" lang="ar">
+				{% for ln in lines %}
+					{% if ln.type == 'header' %}
+					<div class="mushaf-line-head" dir="ltr"><span class="mushaf-surah-name">{{ ln.name }}</span></div>
+					{% elif ln.type == 'basmala' %}
+					<div class="mushaf-line-basmala"><span class="mushaf-bismillah">&#xFDFD;</span></div>
+					{% else %}
+					<div class="mushaf-line" data-endblock="{{ 1 if ln.endblock else 0 }}">{% for seg in ln.segments %}{% if not loop.first %} {% endif %}<span class="mushaf-seg" data-surah="{{ seg.surah }}" data-verse="{{ seg.verse }}" onclick="showModal({{ seg.surah }}, {{ seg.verse }})"><span class="mushaf-plain">{{ seg.text }}</span><span class="mushaf-qcf">{{ seg.glyphs }}</span></span>{% endfor %}</div>
+					{% endif %}
+				{% endfor %}
+				<p class="mushaf-layout-credit">Mushaf layout by <a href="https://github.com/zonetecde/mushaf-layout" target="_blank" rel="noopener">zonetecde/mushaf-layout</a> (ISC) &middot; QPC glyphs &copy; <a href="https://qurancomplex.gov.sa/" target="_blank" rel="noopener">King Fahd Complex</a></p>
+				</div>
+
+				<p class="mushaf-page-count">{{ verse_count }} verse{% if verse_count != 1 %}s{% endif %}</p>
+			</div>
+			<div class="mushaf-pane" data-pane="next"></div>
+		</div>
 	</div>
-
-	<p class="mushaf-page-count">{{ verse_count }} verse{% if verse_count != 1 %}s{% endif %}</p>
 	<br>
 	</div>
 {% endblock %}
 
-
 {% block scriptcontent %}
 	setValues(pages.COMP_MUSHAF_PAGE, {{ page_no }});
 
-	// The page overview is collapsed by default; the reader opens it on demand.
-	$('#page-overview').accordion();
-
-	// Turn the printed page by swiping left/right. This follows the same
-	// pointer-drag model as the verse carousel (static/js/verse-nav.js):
-	// decide the axis on the first few pixels, capture the pointer once the
-	// gesture is horizontal, prevent text selection, follow the finger, then
-	// commit on distance or velocity. Left is "next", matching the carousel.
 	(function () {
+		var MUSHAF_API = '/api/v1/page/';
+		var TOKEN = (document.querySelector('meta[name="aayatun-api-token"]') || {}).content || '';
+		var initialPage = {{ page_payload|tojson }};
+
 		var area = document.querySelector('.mushaf-page');
-		if (!area) return;
+		var viewport = document.getElementById('mushaf-viewport');
+		var track = document.getElementById('mushaf-track');
+		var panePrev = track ? track.querySelector('[data-pane="prev"]') : null;
+		var paneCur  = track ? track.querySelector('[data-pane="current"]') : null;
+		var paneNext = track ? track.querySelector('[data-pane="next"]') : null;
+		if (!area || !viewport || !track || !paneCur) return;
 		document.body.classList.add('mushaf-page-body');
 
-		var prevUrl = {{ url_for('mushaf_page', page_no=prev)|tojson }};
-		var nextUrl = {{ url_for('mushaf_page', page_no=nxt)|tojson }};
+		var pageCache = {};
+		var pageInflight = {};
+		var currentData = initialPage;
+		pageCache[currentData.page] = currentData;
+
+		var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 		var drag = null;
 		var suppressClick = false;
-		var pageW = 0;
 		var raf = 0;
 		var pendingX = 0;
-		var reduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		var animating = false;
 
-		function interactive(target) {
-			if (!target || !target.closest) return true;
-			return !!target.closest('a, button, input, textarea, select, audio, ' +
-				'.ui.modal, .ui.dimmer, .accordion .title');
+		function esc(s) {
+			return String(s == null ? '' : s)
+				.replace(/&/g, '&amp;').replace(/</g, '&lt;')
+				.replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+		}
+		function pageUrl(n) { return '/page/' + n; }
+		function paneW() { return viewport.clientWidth || area.clientWidth || window.innerWidth; }
+		function baseX() { return -paneW(); }
+		function setTrackX(px, animate) {
+			track.classList.toggle('mushaf-swipe-out', !!animate);
+			track.style.transform = 'translate3d(' + px + 'px,0,0)';
+		}
+		function recenter(animate) {
+			setTrackX(baseX(), animate);
+			// Only the centre pane is on screen, so keep the neighbour copies
+			// out of the accessibility tree.
+			[panePrev, paneCur, paneNext].forEach(function (p) {
+				if (!p) return;
+				if (p === paneCur) p.removeAttribute('aria-hidden');
+				else p.setAttribute('aria-hidden', 'true');
+			});
 		}
 
-		function modalOpen() {
-			return !!document.querySelector('.ui.modal.visible, .ui.dimmer.visible');
+		function surahNamesText(d) {
+			return (d.groups || []).map(function (g) {
+				var first = g.rows[0].verse, last = g.rows[g.rows.length - 1].verse;
+				return g.name + ' ' + (first === last ? first : (first + '-' + last));
+			}).join(' \u00b7 ');
 		}
 
-		function clearSelection() {
-			if (window.getSelection && String(window.getSelection()) !== '') {
-				window.getSelection().removeAllRanges();
+		function syncChrome(d) {
+			currentData = d;
+			document.title = 'Page ' + d.page + ' : Aayatun - An Ayah a Day';
+			var t = document.getElementById('mushaf-title-link');
+			if (t) t.textContent = 'Page ' + d.page;
+			var sticky = document.getElementById('page-sticky-title-text');
+			if (sticky) sticky.textContent = 'Mushaf Page ' + d.page;
+			var sub = document.getElementById('mushaf-page-subtitle');
+			if (sub) sub.textContent = 'Madani Mushaf Page ' + d.page;
+			var prevLink = document.getElementById('mushaf-prev-link');
+			var nextLink = document.getElementById('mushaf-next-link');
+			if (prevLink) prevLink.href = pageUrl(d.prev);
+			if (nextLink) nextLink.href = pageUrl(d.next);
+			var sn = document.getElementById('mushaf-page-surahs');
+			if (sn) sn.textContent = surahNamesText(d);
+			var jz = document.getElementById('mushaf-page-juz');
+			if (jz) {
+				if (d.juz) { jz.style.display = ''; jz.textContent = 'Juz ' + d.juz.juz + ': (Page ' + d.juz.page + ' of ' + d.juz.pages + ')'; }
+				else { jz.style.display = 'none'; jz.textContent = ''; }
+			}
+			var share = document.querySelector('.mushaf-controls [data-share-kind="page"]');
+			if (share) {
+				share.setAttribute('data-share-url', window.location.origin + pageUrl(d.page));
+				share.setAttribute('data-share-ref', 'page-' + d.page);
+				share.setAttribute('data-share-title', 'Mushaf page ' + d.page);
+				// The share macro renders these as data-page / data-range
+				// (payloadFromButton reads dataset.page / dataset.range).
+				share.setAttribute('data-page', String(d.page));
+				share.setAttribute('data-range', d.page_range || '');
+				share.setAttribute('data-share-card', JSON.stringify(d.share_card || []));
+				if (d.share_more) share.setAttribute('data-share-more', '1'); else share.removeAttribute('data-share-more');
+			}
+			var mRead = document.querySelector('meta[name="aayatun-read"]');
+			if (mRead) mRead.setAttribute('content', 'page|' + d.page + '|Page ' + d.page + ' \u00b7 ' + (d.surah_names || []).join(', '));
+			var mIdx = document.querySelector('meta[name="aayatun-read-index"]');
+			if (mIdx) mIdx.setAttribute('content', String(d.read_index));
+			var mJuz = document.querySelector('meta[name="aayatun-page-juz"]');
+			if (d.juz) {
+				if (!mJuz) { mJuz = document.createElement('meta'); mJuz.setAttribute('name', 'aayatun-page-juz'); document.head.appendChild(mJuz); }
+				mJuz.setAttribute('content', d.juz.juz + '|' + d.juz.page + '|' + d.juz.pages);
+			} else if (mJuz) { mJuz.remove(); }
+			setValues(pages.COMP_MUSHAF_PAGE, d.page);
+		}
+
+				function renderOverview(d) {
+			if (!d.overview || !d.overview.context || !d.overview.summary) return '';
+			// Keep in sync with templates/partials/_ai_notice.html (theme-aware Fomantic message).
+			var notice = '<div style="display: flex; justify-content: center;">' +
+				'<div class="ui tiny icon message" style="width: 90%; margin: 0 auto;">' +
+				'<i class="orange corner exclamation triangle icon" style="font-size: 2em;"></i>' +
+				'<p>This content was generated by AI and may not always be accurate. If you notice any misleading information, please report it <a href="https://forms.gle/thSyKchKUQPn6wiDA">here</a>.</p>' +
+				'</div></div><br>';
+			return '<div class="ui fluid styled accordion page-overview" style="text-align: left;">' +
+				'<div class="title"><i class="dropdown icon"></i><span>Page Overview 🤖</span></div>' +
+				'<div class="content">' + notice +
+				'<div class="page-overview-section"><p class="page-overview-label">Context</p><p class="page-overview-text">' + esc(d.overview.context) + '</p></div>' +
+				'<div class="page-overview-section"><p class="page-overview-label">Summary</p><p class="page-overview-text">' + esc(d.overview.summary) + '</p></div>' +
+				'</div></div>';
+		}
+		function renderTable(d) {
+			var html = '<table class="ui very basic unstackable left aligned table mushaf-page-table">';
+			(d.groups || []).forEach(function (g) {
+				html += '<tbody class="mushaf-surah-group" data-surah="' + esc(g.surah) + '">';
+				if (g.start) {
+					html += '<tr class="mushaf-surah-head"><td></td><td><div class="mushaf-surah-name">' + esc(g.name) + '</div>';
+					if (g.bismillah) html += '<div class="mushaf-bismillah">&#xFDFD;</div>';
+					html += '</td></tr>';
+				}
+				(g.rows || []).forEach(function (r) {
+					html += '<tr class="mushaf-row" data-surah="' + esc(r.surah) + '" data-verse="' + esc(r.verse) + '">';
+					html += '<td class="two wide selectable mushaf-verse-no" onclick="showModal(' + (+r.surah) + ', ' + (+r.verse) + ')">' + esc(r.surah) + ':' + esc(r.verse) + '</td>';
+					html += '<td><div class="mushaf-ayah" data-page="' + esc(r.qcf_page) + '"><span class="mushaf-plain">' + esc(r.arabic) + '</span><span class="mushaf-qcf">' + esc(r.codev2) + '</span></div>';
+					html += '<div class="extra-translation" style="display: none;"><p class="extra-translation-text" style="font-family: Open Sans;">' + esc(r.translation) + '</p></div></td></tr>';
+				});
+				html += '</tbody>';
+			});
+			html += '</table>';
+			return html;
+		}
+		function renderLayout(d) {
+			var html = '<div class="mushaf-layout mushaf-layout-view" dir="rtl" lang="ar">';
+			(d.lines || []).forEach(function (ln) {
+				if (ln.type === 'header') {
+					html += '<div class="mushaf-line-head" dir="ltr"><span class="mushaf-surah-name">' + esc(ln.name) + '</span></div>';
+				} else if (ln.type === 'basmala') {
+					html += '<div class="mushaf-line-basmala"><span class="mushaf-bismillah">&#xFDFD;</span></div>';
+				} else {
+					html += '<div class="mushaf-line" data-endblock="' + (ln.endblock ? '1' : '0') + '">';
+					(ln.segments || []).forEach(function (seg, i) {
+						if (i > 0) html += ' ';
+						html += '<span class="mushaf-seg" data-surah="' + esc(seg.surah) + '" data-verse="' + esc(seg.verse) + '" onclick="showModal(' + (+seg.surah) + ', ' + (+seg.verse) + ')">';
+						html += '<span class="mushaf-plain">' + esc(seg.text) + '</span><span class="mushaf-qcf">' + esc(seg.glyphs) + '</span></span>';
+					});
+					html += '</div>';
+				}
+			});
+			html += '<p class="mushaf-layout-credit">Mushaf layout by <a href="https://github.com/zonetecde/mushaf-layout" target="_blank" rel="noopener">zonetecde/mushaf-layout</a> (ISC) &middot; QPC glyphs &copy; <a href="https://qurancomplex.gov.sa/" target="_blank" rel="noopener">King Fahd Complex</a></p>';
+			html += '</div>';
+			return html;
+		}
+		function renderPane(pane, d) {
+			if (!pane || !d) return;
+			pane.setAttribute('data-page', String(d.page));
+			pane.innerHTML = '<div class="mushaf-pane-overview">' + renderOverview(d) + '</div>' +
+				renderTable(d) + renderLayout(d) +
+				'<p class="mushaf-page-count">' + esc(d.verse_count) + ' verse' + (d.verse_count === 1 ? '' : 's') + '</p>';
+		}
+		function applyPaneTheme(pane) {
+			if (!pane || !window.jQuery) return;
+			var $p = jQuery(pane);
+			$p.find('.accordion .title').css('font-weight', 'bold').css('font-size', '110%').css('padding', '12px 12px');
+			$p.find('.accordion .content').css('font-size', '120%').css('padding', '20px 10px');
+			if (document.documentElement.classList.contains('dark-theme')) {
+				// Mirror base.html's DOMContentLoaded dark-theme pass for the
+				// markup we build client-side after a swipe.
+				$p.find('.table').addClass('inverted');
+				$p.find('.icon').addClass('inverted');
+				$p.find('.message').addClass('inverted')
+					.css('border', '1px solid rgba(64,64,64, 0.5)')
+					.css('border-radius', '5px')
+					.css('background-color', 'rgba(30,30,30, 1)');
+				$p.find('.accordion').addClass('inverted').removeClass('styled');
+				$p.find('.accordion .title').css('border', '1px solid rgba(64,64,64, 0.5)');
 			}
 		}
 
-		function onPointerDown(e) {
-			if (drag || modalOpen()) return;
-			if (e.pointerType === 'mouse' && e.button !== 0) return;
-			if (interactive(e.target)) return;
-			// Reading clientWidth here, once, avoids a forced layout on every
-			// pointermove (the page is a very long table).
-			pageW = area.clientWidth || window.innerWidth;
-			drag = {
-				id: e.pointerId,
-				x: e.clientX,
-				y: e.clientY,
-				lastX: e.clientX,
-				lastT: Date.now(),
-				vx: 0,
-				dx: 0,
-				axis: 0   // 0 undecided, 1 horizontal, -1 vertical
-			};
+		function initAccordion(pane) {
+			if (!pane || !window.jQuery) return;
+			applyPaneTheme(pane);
+			var acc = pane.querySelector('.page-overview');
+			if (acc) jQuery(acc).accordion();
+		}
+		function fetchPage(n) {
+			n = parseInt(n, 10);
+			if (pageCache[n]) return Promise.resolve(pageCache[n]);
+			if (pageInflight[n]) return pageInflight[n];
+			var p = fetch(MUSHAF_API + n, {
+				headers: { 'X-Aayatun-Token': TOKEN },
+				credentials: 'same-origin',
+				cache: 'no-store'
+			}).then(function (r) {
+				if (!r.ok) throw new Error('HTTP ' + r.status);
+				return r.json();
+			}).then(function (data) {
+				delete pageInflight[n];
+				pageCache[n] = data;
+				return data;
+			}, function (err) { delete pageInflight[n]; throw err; });
+			pageInflight[n] = p;
+			return p;
 		}
 
+		// ---- tajweed / translation / layout (pane-aware) ----
+		var mushafTajweedOn = false;
+		var layoutOn = false;
+		var LAYOUT_KEY = 'aayatun_mushaf_layout_v1';
+		var TR_KEY = 'aayatun_mushaf_translation_v1';
+		var layoutResizeTimer = null;
+
+		function currentPane() { return paneCur; }
+		function paneTable(pane) { return (pane || currentPane()).querySelector('.mushaf-page-table'); }
+		function paneLayout(pane) { return (pane || currentPane()).querySelector('.mushaf-layout-view'); }
+		function paneLayoutLines(pane) {
+			var v = paneLayout(pane);
+			return v ? Array.prototype.slice.call(v.querySelectorAll('.mushaf-line')) : [];
+		}
+
+		function applyTajweedToPane(pane, on) {
+			var rows = Array.prototype.slice.call((pane || currentPane()).querySelectorAll('.mushaf-ayah[data-page]'));
+			rows.forEach(function (el) {
+				var page = parseInt(el.getAttribute('data-page'), 10) || 0;
+				if (on && window.QcfFont && QcfFont.supports() && page) {
+					QcfFont.apply(el, page);
+					el.classList.add('ayah-qcf');
+				} else {
+					if (window.QcfFont) QcfFont.clear(el);
+					el.classList.remove('ayah-qcf');
+				}
+			});
+		}
+
+		function paintPaneTajweed(pane, on) {
+			var p = pane || currentPane();
+			if (!on || !window.QcfFont || !QcfFont.supports()) { applyTajweedToPane(p, false); return; }
+			var rows = Array.prototype.slice.call(p.querySelectorAll('.mushaf-ayah[data-page]'));
+			var pages = [];
+			rows.forEach(function (el) { var pg = parseInt(el.getAttribute('data-page'), 10); if (pg && pages.indexOf(pg) < 0) pages.push(pg); });
+			var pending = pages.length;
+			if (!pending) { applyTajweedToPane(p, false); return; }
+			pages.forEach(function (pg) {
+				if (QcfFont.isLoaded(pg)) { pending--; if (!pending) applyTajweedToPane(p, true); }
+				else QcfFont.load(pg).then(function () { pending--; if (!pending) applyTajweedToPane(p, true); }, function () { pending--; if (!pending) applyTajweedToPane(p, on); });
+			});
+		}
+
+		function applyLayoutFontToPane(pane, on) {
+			var v = paneLayout(pane);
+			var page = parseInt((pane || currentPane()).getAttribute('data-page'), 10) || (currentData && currentData.page) || 0;
+			paneLayoutLines(pane).forEach(function (el) {
+				if (on && window.QcfFont) { QcfFont.apply(el, page); el.classList.add('ayah-qcf'); }
+				else { if (window.QcfFont) QcfFont.clear(el); el.classList.remove('ayah-qcf'); }
+			});
+		}
+
+		function layoutTextWidth(el) {
+			if (el.getClientRects().length === 0) return 0;
+			var text = el.querySelectorAll(el.classList.contains('ayah-qcf') ? '.mushaf-qcf' : '.mushaf-plain');
+			var range = document.createRange();
+			if (text.length) { range.setStartBefore(text[0]); range.setEndAfter(text[text.length - 1]); }
+			else { range.selectNodeContents(el); }
+			return range.getBoundingClientRect().width;
+		}
+
+		function fitMushafLayout(pane) {
+			pane = pane || currentPane();
+			var layoutView = paneLayout(pane);
+			var layoutLines = paneLayoutLines(pane);
+			if (!layoutView || !layoutLines.length) return;
+			var layoutPage = parseInt(pane.getAttribute('data-page'), 10) || currentData.page;
+			var zoom = window.MushafZoom ? MushafZoom.factor() : 1;
+			var base = 100;
+			layoutView.style.overflowX = 'hidden';
+			layoutLines.forEach(function (el) {
+				el.style.fontSize = base + 'px';
+				el.style.width = '';
+				el.style.whiteSpace = '';
+				el.style.textAlign = 'right';
+				el.style.textAlignLast = 'auto';
+			});
+			var cs = window.getComputedStyle(layoutView);
+			var avail = layoutView.clientWidth - parseFloat(cs.paddingLeft || 0) - parseFloat(cs.paddingRight || 0);
+			if (!(avail > 0)) { layoutView.style.overflowX = ''; return; }
+			var widths = layoutLines.map(layoutTextWidth);
+			var widest = Math.max.apply(null, widths.concat([1]));
+			var scaled = base * avail / widest;
+			if (layoutPage <= 2) { scaled = Math.min(scaled, base * avail / 1640); }
+			scaled = Math.max(10, Math.min(64, scaled)) * zoom;
+			var zoomed = zoom > 1;
+			layoutLines.forEach(function (el, i) {
+				el.style.fontSize = scaled.toFixed(2) + 'px';
+				el.style.whiteSpace = zoomed ? 'normal' : '';
+				var endsBlock = el.getAttribute('data-endblock') === '1';
+				var justify = !endsBlock || widths[i] >= widest * 0.94;
+				el.style.textAlign = justify ? 'justify' : 'right';
+				el.style.textAlignLast = zoomed ? 'right' : (justify ? 'justify' : 'auto');
+			});
+			layoutView.style.overflowX = '';
+		}
+
+		function fitAndRevealLayout() {
+			window.requestAnimationFrame(function () {
+				window.requestAnimationFrame(function () {
+					fitMushafLayout();
+					var layoutView = paneLayout(currentPane());
+					if (layoutView) { layoutView.style.visibility = 'visible'; layoutView.style.opacity = '1'; }
+				});
+			});
+		}
+		function paintMushafLayout() {
+			if (!mushafTajweedOn || !window.QcfFont || !QcfFont.supports()) {
+				applyLayoutFontToPane(currentPane(), false);
+				fitAndRevealLayout();
+				return;
+			}
+			applyLayoutFontToPane(currentPane(), true);
+			fitAndRevealLayout();
+		}
+		function syncLayoutTajweed(on) {
+			var pane = currentPane();
+			if (!pane || !layoutOn) return;
+			var layoutView = paneLayout(pane);
+			if (!layoutView) return;
+			var layoutPage = parseInt(pane.getAttribute('data-page'), 10) || currentData.page;
+			if (!on || !window.QcfFont || !QcfFont.supports()) { applyLayoutFontToPane(pane, false); fitAndRevealLayout(); return; }
+			if (QcfFont.isLoaded(layoutPage)) paintMushafLayout();
+			else QcfFont.load(layoutPage).then(paintMushafLayout, function(){ applyLayoutFontToPane(pane,false); fitAndRevealLayout(); });
+		}
+
+		function paintLayoutForPane(pane, reveal) {
+			var layoutView = paneLayout(pane);
+			if (!layoutView) return;
+			var page = parseInt((pane || currentPane()).getAttribute('data-page'), 10) || (currentData && currentData.page) || 0;
+			var on = mushafTajweedOn && window.QcfFont && QcfFont.supports();
+			var doPaint = function () {
+				applyLayoutFontToPane(pane, on);
+				window.requestAnimationFrame(function () { window.requestAnimationFrame(function () {
+					fitMushafLayout(pane);
+					layoutView.style.visibility = 'visible';
+					layoutView.style.opacity = '1';
+				}); });
+			};
+			if (on) {
+				if (QcfFont.isLoaded(page)) doPaint();
+				else QcfFont.load(page).then(doPaint, function () { applyLayoutFontToPane(pane, false); doPaint(); });
+			} else {
+				applyLayoutFontToPane(pane, false);
+				doPaint();
+			}
+		}
+
+		function paintPane(pane, d) {
+			if (!pane) return;
+			var layoutView = paneLayout(pane);
+			var layoutTable = paneTable(pane);
+			if (layoutOn) {
+				if (layoutTable) layoutTable.style.display = 'none';
+				if (layoutView) { layoutView.style.display = 'block'; layoutView.style.visibility = 'hidden'; layoutView.style.opacity = '0'; }
+				paintLayoutForPane(pane, pane === currentPane());
+			} else {
+				if (layoutView) { layoutView.style.display = 'none'; layoutView.style.visibility = 'hidden'; layoutView.style.opacity = '0'; }
+				if (layoutTable) layoutTable.style.display = '';
+				paintPaneTajweed(pane, mushafTajweedOn);
+			}
+			// Apply translation visibility for pane's rows.
+			var showTr = !!(document.getElementById('translation-toggle-btn') && document.getElementById('translation-toggle-btn').classList.contains('active'));
+			Array.prototype.slice.call(pane.querySelectorAll('.extra-translation')).forEach(function (el) {
+				el.style.display = showTr ? '' : 'none';
+			});
+			initAccordion(pane);
+		}
+
+		function showCurrentPaneMode() {
+			var pane = currentPane();
+			var layoutView = paneLayout(pane);
+			var layoutTable = paneTable(pane);
+			var layoutTajweedBtn = document.getElementById('tajweed-toggle-btn');
+			var layoutTranslationBtn = document.getElementById('translation-toggle-btn');
+			var hintEl = document.getElementById('mushaf-page-hint');
+			document.documentElement.classList.remove('mushaf-layout-pending');
+			if (hintEl) hintEl.textContent = layoutOn ? 'Click a line to open verse details for the corresponding verse.' : 'Click on the left column (surah:verse) to open verse details for the corresponding verse.';
+			if (layoutOn) {
+				if (layoutTranslationBtn) jQuery(layoutTranslationBtn).stop(true, true).hide();
+				if (layoutTable) { jQuery(layoutTable).stop(true, true); layoutTable.style.display = 'none'; }
+				if (layoutView) {
+					layoutView.style.display = 'block';
+					layoutView.style.opacity = '0';
+					layoutView.style.transition = 'opacity .18s ease';
+					layoutView.style.visibility = 'hidden';
+				}
+				var layoutPage = parseInt(pane.getAttribute('data-page'), 10) || currentData.page;
+				if (mushafTajweedOn && window.QcfFont && QcfFont.supports()) {
+					if (QcfFont.isLoaded(layoutPage)) paintMushafLayout();
+					else QcfFont.load(layoutPage).then(paintMushafLayout, function(){ applyLayoutFontToPane(pane,false); fitAndRevealLayout(); });
+				} else {
+					paintMushafLayout();
+				}
+			} else {
+				if (layoutView) { jQuery(layoutView).stop(true, true); layoutView.style.display = 'none'; layoutView.style.visibility = 'hidden'; layoutView.style.opacity = '0'; }
+				if (layoutTable) { jQuery(layoutTable).stop(true, true); layoutTable.style.display = ''; }
+				if (layoutTranslationBtn) jQuery(layoutTranslationBtn).stop(true, true).show();
+				paintPaneTajweed(pane, mushafTajweedOn);
+			}
+		}
+
+		function applyModeToAllPanes() {
+			[panePrev, paneCur, paneNext].forEach(function (p) {
+				if (!p || !p.getAttribute('data-page')) return;
+				paintPane(p, null);
+			});
+		}
+
+		function setLayoutMode(on) {
+			layoutOn = !!on;
+			var layoutBtn = document.getElementById('layout-toggle-btn');
+			if (layoutBtn) { layoutBtn.classList.toggle('active', layoutOn); layoutBtn.setAttribute('aria-pressed', layoutOn ? 'true' : 'false'); }
+			showCurrentPaneMode();
+			applyModeToAllPanes();
+		}
+
+		window.toggleMushafLayout = function () {
+			var on = !layoutOn;
+			setLayoutMode(on);
+			try { localStorage.setItem(LAYOUT_KEY, on ? '1' : '0'); } catch (e) {}
+		};
+
+		function showTajweed(on) {
+			mushafTajweedOn = on;
+			var btn = document.getElementById('tajweed-toggle-btn');
+			var credit = document.getElementById('qcf-credit');
+			if (btn) { btn.classList.toggle('tajweed-on', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+			if (credit) credit.style.display = on ? '' : 'none';
+			syncLayoutTajweed(on);
+			applyModeToAllPanes();
+		}
+
+		window.toggleTajweedFont = function () {
+			var on = !mushafTajweedOn;
+			if (window.QcfFont) QcfFont.setOn(on);
+			showTajweed(on);
+		};
+
+		function applyTranslation(on) {
+			// Apply to all panes so neighbours match.
+			[panePrev, paneCur, paneNext].forEach(function (p) {
+				if (!p) return;
+				Array.prototype.slice.call(p.querySelectorAll('.extra-translation')).forEach(function (el) {
+					el.style.display = on ? '' : 'none';
+				});
+			});
+			var btn = document.getElementById('translation-toggle-btn');
+			if (btn) { btn.classList.toggle('active', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+		}
+		window.update_translation_visibility = function (e) {
+			var on = !jQuery(e).hasClass('active');
+			applyTranslation(on);
+			try { localStorage.setItem(TR_KEY, on ? '1' : '0'); } catch (err) {}
+		};
+
+		// ---- navigation ----
+		function warmFont(page) {
+			if (!window.QcfFont || !mushafTajweedOn) return;
+			if (QcfFont.isLoaded(page)) return;
+			QcfFont.load(page).catch(function () {});
+		}
+		function ensureNeighbours() {
+			if (!currentData) return;
+			[currentData.prev, currentData.next].forEach(function (n) {
+				fetchPage(n).then(function (d) {
+					if (n === currentData.prev && panePrev && panePrev.getAttribute('data-page') !== String(d.page)) { renderPane(panePrev, d); paintPane(panePrev, d); initAccordion(panePrev); }
+					if (n === currentData.next && paneNext && paneNext.getAttribute('data-page') !== String(d.page)) { renderPane(paneNext, d); paintPane(paneNext, d); initAccordion(paneNext); }
+				}).catch(function () {});
+				warmFont(n);
+			});
+		}
+		function showNeighbours() {
+			var prevD = pageCache[currentData.prev];
+			var nextD = pageCache[currentData.next];
+			if (prevD && panePrev && panePrev.getAttribute('data-page') !== String(prevD.page)) { renderPane(panePrev, prevD); paintPane(panePrev, prevD); }
+			if (nextD && paneNext && paneNext.getAttribute('data-page') !== String(nextD.page)) { renderPane(paneNext, nextD); paintPane(paneNext, nextD); }
+		}
+
+		function recordRead() {
+			// recent.js records on load and on `aayatun:verse`. Emulate a page-read
+			// by calling its hook if present; otherwise the meta updates are enough
+			// for the next real load.
+			if (window.AayatunRecent && typeof window.AayatunRecent.record === 'function') {
+				try { window.AayatunRecent.record(); } catch (e) {}
+			}
+			// Daily Juz tracker reads <meta name="aayatun-page-juz">, which
+			// syncChrome() has already refreshed for the new page.
+			if (window.AayatunJuz && typeof window.AayatunJuz.trackPage === 'function') {
+				try { window.AayatunJuz.trackPage(); } catch (e) {}
+			}
+		}
+
+		function finishCommit(d, dir, push) {
+			// The incoming pane already holds d and is painted (the drag just
+			// revealed it), so rotate the pane slots instead of re-rendering:
+			// the incoming pane becomes the centre and the opposite neighbour
+			// becomes the free slot. Re-rendering here cost two blank frames
+			// plus a fade every turn.
+			var incoming = dir === 'next' ? paneNext : panePrev;
+			var outgoing = dir === 'next' ? panePrev : paneNext;
+			if (!incoming || !outgoing) { animating = false; return; }
+			if (incoming.getAttribute('data-page') !== String(d.page)) {
+				renderPane(incoming, d);
+				paintPane(incoming, d);
+			}
+			// Keep DOM order [prev, current, next]; the centre is the second
+			// child, so move the outgoing pane to the far side.
+			if (dir === 'next') track.appendChild(outgoing);   // [cur, next, prev]
+			else track.insertBefore(outgoing, panePrev);       // [next, prev, cur]
+			var oldCur = paneCur;
+			if (dir === 'next') { panePrev = oldCur; paneCur = incoming; paneNext = outgoing; }
+			else { panePrev = outgoing; paneCur = incoming; paneNext = oldCur; }
+			[panePrev, paneCur, paneNext].forEach(function (p, i) {
+				if (!p) return;
+				p.setAttribute('data-pane', ['prev', 'current', 'next'][i]);
+				if (i === 1) p.classList.add('is-current');
+				else p.classList.remove('is-current');
+			});
+			// The moved slot is now furthest away: clear it for the new page.
+			outgoing.innerHTML = '';
+			outgoing.removeAttribute('data-page');
+			syncChrome(d);
+			// place neighbours (the old centre is already painted)
+			showNeighbours();
+			ensureNeighbours();
+			recenter(false);
+			track.classList.remove('mushaf-swipe-out');
+			animating = false;
+			window.scrollTo(0, 0);
+			clearJump();
+			if (push) {
+				try { history.pushState({ mushafPage: d.page }, '', pageUrl(d.page)); } catch (e) {}
+			}
+			recordRead();
+			if (window.hideLoading) window.hideLoading();
+		}
+
+		function goToPage(n, dir, push) {
+			if (animating) return;
+			n = parseInt(n, 10);
+			if (!n || n < 1 || n > 604 || n === currentData.page) return;
+			var isNext = n === currentData.next;
+			var isPrev = n === currentData.prev;
+			var slideDir = (dir === 'next' || dir === 'prev') ? dir : (isNext ? 'next' : (isPrev ? 'prev' : null));
+			// Only animate when the target is an immediate neighbour (we have a pane).
+			if (!isNext && !isPrev) slideDir = null;
+			var cached = pageCache[n];
+			var doCommit = function (d) {
+				if (!d) { window.location.href = pageUrl(n); return; }
+				animating = true;
+				suppressClick = true;
+				window.setTimeout(function () { suppressClick = false; }, 400);
+				var targetPane = slideDir === 'next' ? paneNext : (slideDir === 'prev' ? panePrev : null);
+				if (targetPane && targetPane.getAttribute('data-page') !== String(d.page)) { renderPane(targetPane, d); paintPane(targetPane, d); }
+				if (reduced || !slideDir || !targetPane) {
+					// Non-adjacent (e.g. far popstate): swap in place.
+					renderPane(paneCur, d);
+					syncChrome(d);
+					showCurrentPaneMode();
+					paintPane(paneCur, d);
+					panePrev.innerHTML = ''; panePrev.removeAttribute('data-page');
+					paneNext.innerHTML = ''; paneNext.removeAttribute('data-page');
+					showNeighbours(); ensureNeighbours();
+					recenter(false); track.classList.remove('mushaf-swipe-out');
+					animating = false; window.scrollTo(0, 0); clearJump();
+					if (push) { try { history.pushState({ mushafPage: d.page }, '', pageUrl(d.page)); } catch (e) {} }
+					recordRead();
+					if (window.hideLoading) window.hideLoading();
+					return;
+				}
+				var w = paneW();
+				var targetX = slideDir === 'next' ? baseX() - w : baseX() + w;
+				setTrackX(targetX, true);
+				var done = false;
+				var finish = function () {
+					if (done) return; done = true;
+					track.removeEventListener('transitionend', onEnd);
+					finishCommit(d, slideDir, push);
+				};
+				var onEnd = function (e) { if (e.target === track && e.propertyName === 'transform') finish(); };
+				track.addEventListener('transitionend', onEnd);
+				window.setTimeout(finish, 180);
+			};
+
+			if (cached) { doCommit(cached); return; }
+			if (window.showLoading) window.showLoading();
+			fetchPage(n).then(function (d) { doCommit(d); }, function () {
+				animating = false;
+				if (window.hideLoading) window.hideLoading();
+				window.location.href = pageUrl(n);
+			});
+		}
+
+		// ---- swipe / drag ----
+		function interactive(target) {
+			if (!target || !target.closest) return true;
+			return !!target.closest('a, button, input, textarea, select, audio, .ui.modal, .ui.dimmer, .accordion .title');
+		}
+		function modalOpen() {
+			return !!document.querySelector('.ui.modal.visible, .ui.dimmer.visible');
+		}
+		function clearSelection() {
+			if (window.getSelection && String(window.getSelection()) !== '') { window.getSelection().removeAllRanges(); }
+		}
+
+		function onPointerDown(e) {
+			if (drag || animating || modalOpen()) return;
+			if (e.pointerType === 'mouse' && e.button !== 0) return;
+			if (interactive(e.target)) return;
+			pageW = paneW();
+			drag = { id: e.pointerId, x: e.clientX, y: e.clientY, lastX: e.clientX, lastT: Date.now(), vx: 0, dx: 0, axis: 0 };
+		}
 		function onPointerMove(e) {
 			if (!drag || e.pointerId !== drag.id) return;
 			var dx = e.clientX - drag.x;
 			var dy = e.clientY - drag.y;
-
 			if (!drag.axis) {
 				if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return;
 				if (Math.abs(dx) > Math.abs(dy) * 1.15) {
 					drag.axis = 1;
 					try { area.setPointerCapture(e.pointerId); } catch (err) {}
 					clearSelection();
-					area.classList.add('mushaf-swiping');
-				} else {
-					drag.axis = -1;
-					return;
-				}
+					track.classList.add('mushaf-swiping');
+					// make sure neighbour panes are ready for live preview
+					showNeighbours();
+					ensureNeighbours();
+				} else { drag.axis = -1; return; }
 			}
 			if (drag.axis !== 1) return;
-			// Keep the browser from starting a text selection or its own
-			// horizontal gesture while the finger is down.
 			if (e.cancelable) e.preventDefault();
-
 			var now = Date.now();
-			if (now > drag.lastT) {
-				drag.vx = (e.clientX - drag.lastX) / (now - drag.lastT);
-				drag.lastX = e.clientX;
-				drag.lastT = now;
-			}
-
+			if (now > drag.lastT) { drag.vx = (e.clientX - drag.lastX) / (now - drag.lastT); drag.lastX = e.clientX; drag.lastT = now; }
 			drag.dx = dx;
-			// Follow the finger 1:1. The old 0.5 factor moved the page at half
-			// speed, which was most of the "laggy" feel. Only the last 15% is
-			// damped so the page cannot be dragged away entirely.
 			var limit = pageW * 0.85;
 			var eff = dx;
-			if (Math.abs(eff) > limit) {
-				eff = (eff < 0 ? -1 : 1) * (limit + (Math.abs(dx) - limit) * 0.25);
-			}
+			if (Math.abs(eff) > limit) { eff = (eff < 0 ? -1 : 1) * (limit + (Math.abs(dx) - limit) * 0.25); }
 			pendingX = eff;
-			// Coalesce transform writes into one frame; the page is a very
-			// long table and writing on every pointermove can outpace paint.
 			if (!raf) {
 				raf = window.requestAnimationFrame(function () {
 					raf = 0;
 					if (!drag || drag.axis !== 1) return;
-					area.style.transform = 'translate3d(' + pendingX + 'px,0,0)';
+					setTrackX(baseX() + pendingX, false);
 				});
 			}
 		}
-
 		function settle(animate) {
 			if (raf) { window.cancelAnimationFrame(raf); raf = 0; }
-			area.classList.remove('mushaf-swiping');
-			if (!animate) {
-				area.style.transform = '';
-				return;
-			}
-			// Add the transition before clearing the offset so a rejected
-			// swipe eases back instead of snapping.
-			area.classList.add('mushaf-swipe-out');
-			area.style.transform = '';
-			window.setTimeout(function () { area.classList.remove('mushaf-swipe-out'); }, 180);
+			track.classList.remove('mushaf-swiping');
+			setTrackX(baseX(), animate);
 		}
-
-		// Slide the page out in the direction of travel, then load the target.
-		// dir < 0 moves left (next page), dir > 0 moves right (previous).
-		function turn(url, dir) {
-			suppressClick = true;
-			window.setTimeout(function () { suppressClick = false; }, 600);
-			if (reduced) {
-				if (window.showLoading) window.showLoading();
-				window.location.href = url;
-				return;
-			}
-			var w = pageW || area.clientWidth || window.innerWidth;
-			if (raf) { window.cancelAnimationFrame(raf); raf = 0; }
-			area.classList.remove('mushaf-swiping');
-			area.classList.add('mushaf-swipe-out');
-			void area.offsetWidth;
-			// Only half a page: the neighbour is prefetched, so the new page
-			// normally paints before the slide finishes and the reader never
-			// sees an empty body.
-			area.style.transform = 'translate3d(' + (dir < 0 ? -w * 0.45 : w * 0.45) + 'px,0,0)';
-			area.style.opacity = '0.35';
-			if (window.showLoading) window.showLoading();
-			window.setTimeout(function () { window.location.href = url; }, 110);
-		}
-
 		function onPointerUp(e) {
 			if (!drag || e.pointerId !== drag.id) return;
-			var d = drag;
-			drag = null;
+			var d = drag; drag = null;
 			if (d.axis !== 1) { settle(false); return; }
-
-			// The last move can be a few pixels short of the lift point.
 			var upDx = e.clientX - d.x;
 			if (Math.abs(upDx) > Math.abs(d.dx)) d.dx = upDx;
-
-			var w = area.clientWidth || window.innerWidth;
-			// ~12% of the page (never more than 90px, never less than 36px)
-			// or a light flick. The old 25% / 0.35 px/ms threshold missed most
-			// thumb swipes, especially when the finger slowed before lifting.
+			var w = paneW();
 			var far = Math.abs(d.dx) > Math.min(90, Math.max(36, w * 0.12));
 			var fast = Math.abs(d.vx) > 0.18 && ((d.vx < 0) === (d.dx < 0));
 			if (!far && !fast) { settle(true); return; }
-
-			turn(d.dx < 0 ? nextUrl : prevUrl, d.dx < 0 ? -1 : 1);
+			goToPage(d.dx < 0 ? currentData.next : currentData.prev, d.dx < 0 ? 'next' : 'prev', true);
 		}
-
 		function onPointerCancel(e) {
 			if (!drag || e.pointerId !== drag.id) return;
 			drag = null;
 			settle(true);
 		}
 
-		// Start anywhere except the controls/links, so a swipe on the header
-		// background, the overview, the table or the line layout all work.
 		document.addEventListener('pointerdown', onPointerDown);
 		window.addEventListener('pointermove', onPointerMove, { passive: false });
 		window.addEventListener('pointerup', onPointerUp);
 		window.addEventListener('pointercancel', onPointerCancel);
-
-		// Arrow keys turn the page the way the on-screen header arrows read:
-		// left is previous, right is next. Skip modifiers and typing targets,
-		// and let an open verse modal keep its own keys.
 		document.addEventListener('keydown', function (e) {
 			if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
 			if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-			if (drag || modalOpen()) return;
+			if (drag || animating || modalOpen()) return;
 			var t = e.target;
-			if (t && t.closest && t.closest(
-				'input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return;
+			if (t && t.closest && t.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]')) return;
 			e.preventDefault();
-			if (e.key === 'ArrowLeft') turn(prevUrl, 1);
-			else turn(nextUrl, -1);
+			if (e.key === 'ArrowLeft') goToPage(currentData.prev, 'prev', true);
+			else goToPage(currentData.next, 'next', true);
 		});
-
-		// A committed swipe would otherwise also fire the click handler on a
-		// verse segment (opening the modal) just before the next page loads.
 		document.addEventListener('click', function (e) {
-			if (!suppressClick) return;
-			suppressClick = false;
-			e.preventDefault();
-			e.stopPropagation();
-		}, true);
-
-		window.addEventListener('pageshow', function () {
-			drag = null;
-			suppressClick = false;
-			settle(false);
-		});
-	})();
-
-	// Prefetch the two adjacent pages so a turn does not wait for the server.
-	// /page/<n> is cacheable for five minutes and the service worker stores
-	// it too, so the location.href in turn() becomes a cache hit.
-	(function () {
-		var prevPage = {{ prev }};
-		var nextPage = {{ nxt }};
-		var prevHref = {{ url_for('mushaf_page', page_no=prev)|tojson }};
-		var nextHref = {{ url_for('mushaf_page', page_no=nxt)|tojson }};
-
-		function warm(url) {
-			try { fetch(url, { credentials: 'same-origin' }).catch(function () {}); } catch (e) {}
-		}
-
-		function warmFont(page) {
-			if (!window.QcfFont || !mushafTajweedOn) return;
-			if (QcfFont.isLoaded(page)) return;
-			QcfFont.load(page).catch(function () {});
-		}
-
-		window.setTimeout(function () {
-			if (navigator.onLine === false) return;
-			warm(prevHref);
-			warm(nextHref);
-			warmFont(prevPage);
-			warmFont(nextPage);
-		}, 900);
-	})();
-
-	// Shared between the table's tajweed toggle and the line layout, so both
-	// views always agree on whether the colored font is on.
-	var mushafTajweedOn = false;
-
-	(function () {
-		var btn = document.getElementById('tajweed-toggle-btn');
-		var credit = document.getElementById('qcf-credit');
-		var rows = Array.prototype.slice.call(document.querySelectorAll('.mushaf-ayah[data-page]'));
-		var page = rows.length ? parseInt(rows[0].getAttribute('data-page'), 10) : 0;
-		var shown = false;
-
-		function paint() {
-			if (!window.QcfFont) return;
-			rows.forEach(function (el) {
-				QcfFont.apply(el, page);
-				el.classList.add('ayah-qcf');
-			});
-		}
-
-		function show(on) {
-			shown = on;
-			mushafTajweedOn = on;
-			syncLayoutTajweed(on);
-			if (btn) {
-				btn.classList.toggle('tajweed-on', on);
-				btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-			}
-			if (credit) credit.style.display = on ? '' : 'none';
-			if (!on) {
-				rows.forEach(function (el) {
-					el.classList.remove('ayah-qcf');
-					if (window.QcfFont) QcfFont.clear(el);
-				});
+			if (suppressClick) {
+				suppressClick = false;
+				e.preventDefault();
+				e.stopPropagation();
 				return;
 			}
-			if (!window.QcfFont || !page) return;
-			if (QcfFont.isLoaded(page)) paint();
-			else QcfFont.load(page).then(paint, function () {});
-		}
+			var a = e.target && e.target.closest ? e.target.closest('#mushaf-prev-link, #mushaf-next-link') : null;
+			if (!a) return;
+			if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+			var isPrev = a.id === 'mushaf-prev-link';
+			e.preventDefault();
+			goToPage(isPrev ? currentData.prev : currentData.next, isPrev ? 'prev' : 'next', true);
+		}, true);
+		window.addEventListener('pageshow', function () { drag = null; suppressClick = false; animating = false; recenter(false); });
 
-		window.toggleTajweedFont = function () {
-			var on = !shown;
-			if (window.QcfFont) QcfFont.setOn(on);
-			show(on);
-		};
-
-		// Defaults: colored font on for mushaf pages; an explicit choice made
-		// on any page (verse page, fulltext, here) still wins and is remembered.
-		var stored = window.QcfFont ? QcfFont.get() : false;
-		show(stored === null ? true : stored);
-	})();
-
-	var TR_KEY = 'aayatun_mushaf_translation_v1';
-
-	function applyTranslation(on)
-	{
-		$('.extra-translation').stop(true, true)[on ? 'fadeIn' : 'fadeOut'](180);
-		var btn = document.getElementById('translation-toggle-btn');
-		if (btn) {
-			btn.classList.toggle('active', on);
-			btn.setAttribute('aria-pressed', on ? 'true' : 'false');
-		}
-	}
-
-	function update_translation_visibility(e) {
-		var on = !$(e).hasClass('active');
-		applyTranslation(on);
-		try { localStorage.setItem(TR_KEY, on ? '1' : '0'); } catch (err) {}
-	}
-	window.update_translation_visibility = update_translation_visibility;
-
-	(function () {
-		var stored = null;
-		try { stored = localStorage.getItem(TR_KEY); } catch (e) {}
-		// Translation is on unless the reader turned it off on a mushaf page.
-		applyTranslation(stored !== '0');
-	})();
-
-	// ------------------------------------------------------------------
-	// Third reading mode: the page as a real mushaf (QPC2 line layout).
-	// The markup for both views ships in the page; this only swaps which one
-	// is visible, paints the per-page colored font and scales it so the
-	// widest line fills the column. Nothing here touches the table state, so
-	// turning the mode off restores the reader's previous toggles.
-	// ------------------------------------------------------------------
-	var LAYOUT_KEY = 'aayatun_mushaf_layout_v1';
-	var layoutPage = {{ page_no }};
-	var layoutView = document.getElementById('mushaf-layout');
-	var layoutTable = document.getElementById('mushaf-page-table');
-	var layoutBtn = document.getElementById('layout-toggle-btn');
-	var layoutTajweedBtn = document.getElementById('tajweed-toggle-btn');
-	var layoutTranslationBtn = document.getElementById('translation-toggle-btn');
-	var layoutLines = layoutView ? Array.prototype.slice.call(layoutView.querySelectorAll('.mushaf-line')) : [];
-	var layoutOn = false;
-	var layoutResizeTimer = null;
-	var hintEl = document.getElementById('mushaf-page-hint');
-	var HINT_TABLE = 'Click on the left column (surah:verse) to open verse details for the corresponding verse.';
-	var HINT_LAYOUT = 'Click a line to open verse details for the corresponding verse.';
-
-	function layoutTextWidth(el)
-	{
-		if (el.getClientRects().length === 0) return 0;
-		// Measure only the visible face; the hidden plain/QCF span must not
-		// stretch the line.
-		var text = el.querySelectorAll(el.classList.contains('ayah-qcf') ? '.mushaf-qcf' : '.mushaf-plain');
-		var range = document.createRange();
-		if (text.length) {
-			range.setStartBefore(text[0]);
-			range.setEndAfter(text[text.length - 1]);
-		} else {
-			range.selectNodeContents(el);
-		}
-		return range.getBoundingClientRect().width;
-	}
-
-	function fitMushafLayout()
-	{
-		if (!layoutOn || !layoutLines.length) return;
-		var zoom = window.MushafZoom ? MushafZoom.factor() : 1;
-		var base = 100;
-		// The measuring pass runs at 100px in the printed column; the old
-		// oversized layout is clipped while it lasts.
-		if (layoutView) layoutView.style.overflowX = 'hidden';
-		layoutLines.forEach(function (el) {
-			el.style.fontSize = base + 'px';
-			el.style.width = '';
-			// The measuring pass needs the printed line unbroken, even when the
-			// previous pass zoomed and allowed wrapping.
-			el.style.whiteSpace = '';
-			el.style.textAlign = 'right';
-			el.style.textAlignLast = 'auto';
+		window.addEventListener('popstate', function (e) {
+			var st = e.state || {};
+			var n = parseInt(st.mushafPage, 10);
+			if (!n) {
+				var m = /\/page\/(\d+)/.exec(window.location.pathname);
+				n = m ? parseInt(m[1], 10) : 0;
+			}
+			if (n && n !== currentData.page) goToPage(n, n > currentData.page ? 'next' : 'prev', false);
 		});
-		var cs = window.getComputedStyle(layoutView);
-		var avail = layoutView.clientWidth -
-			parseFloat(cs.paddingLeft || 0) - parseFloat(cs.paddingRight || 0);
-		if (!(avail > 0)) return;
-		var widths = layoutLines.map(layoutTextWidth);
-		var widest = Math.max.apply(null, widths.concat([1]));
-		var scaled = base * avail / widest;
-		// Pages 1–2 have unusually short printed lines (their widest is
-		// ~1340px at 100px, against ~1640px on a normal page), so filling the
-		// column made their text ~20% bigger than the rest of the mushaf. Cap
-		// those two pages at the size a full-width page line gets; every other
-		// page keeps its exact fit.
-		if (layoutPage <= 2) {
-			scaled = Math.min(scaled, base * avail / 1640);
-		}
-		scaled = Math.max(10, Math.min(64, scaled)) * zoom;
-		var zoomed = zoom > 1;
-		layoutLines.forEach(function (el, i) {
-			el.style.fontSize = scaled.toFixed(2) + 'px';
-			// Zoom stays inside the column: a printed line that no longer fits
-			// at the larger size wraps onto the next visual line instead of
-			// running off the screen. At 100 % the fitted lines still fit
-			// exactly, so `nowrap` keeps a rounding pixel from breaking them.
-			el.style.whiteSpace = zoomed ? 'normal' : '';
-			// Every line is justified to the column edge except where the
-			// printed page itself leaves it short: the last line of a surah
-			// and the last line of the page (unless it already fills it).
-			var endsBlock = el.getAttribute('data-endblock') === '1';
-			var justify = !endsBlock || widths[i] >= widest * 0.94;
-			el.style.textAlign = justify ? 'justify' : 'right';
-			// When a printed line wraps, only its last fragment may stay short;
-			// justifying it would smear the few words across the column.
-			el.style.textAlignLast = zoomed ? 'right' : (justify ? 'justify' : 'auto');
-		});
-		if (layoutView) layoutView.style.overflowX = '';
-	}
+		// Keep the incoming query string (?v=surah:verse, ?juz=<n>&day=<date>)
+		// on this first entry: the jump code and the daily-juz tracker read it.
+		try { history.replaceState({ mushafPage: currentData.page }, '', window.location.pathname + window.location.search); } catch (e) {}
 
-	function fitAndRevealLayout()
-	{
-		window.requestAnimationFrame(function () {
-			window.requestAnimationFrame(function () {
-				fitMushafLayout();
-				if (layoutView) {
-					layoutView.style.visibility = 'visible';
-					layoutView.style.opacity = '1';
+		// ---- initial setup ----
+		// The server-rendered current pane is already in DOM.
+		initAccordion(paneCur);
+		recenter(false);
+		// Translation default
+		var storedTr = null;
+		try { storedTr = localStorage.getItem(TR_KEY); } catch (e) {}
+		applyTranslation(storedTr !== '0');
+		// Tajweed default
+		var storedTj = window.QcfFont ? QcfFont.get() : null;
+		showTajweed(storedTj === null ? true : storedTj);
+		// Layout default
+		var storedLayout = null;
+		try { storedLayout = localStorage.getItem(LAYOUT_KEY); } catch (e) {}
+		if (storedLayout !== '0') setLayoutMode(true);
+		else setLayoutMode(false);
+
+		// Prefetch neighbours after initial paint.
+		window.setTimeout(function () {
+			if (navigator.onLine === false) return;
+			showNeighbours();
+			ensureNeighbours();
+		}, 900);
+
+		// Zoom refit
+		if (window.MushafZoom) {
+			MushafZoom.onChange(function () { if (layoutOn) fitMushafLayout(); });
+		}
+
+		// Segment hover highlight (delegated, survives pane re-renders).
+		(function () {
+			var byVerse = function (root, key) {
+				return Array.prototype.slice.call(root.querySelectorAll('.mushaf-seg[data-surah="' + key.s + '"][data-verse="' + key.v + '"]'));
+			};
+			var active = null;
+			function setActive(root, key) {
+				var k = key ? (key.s + ':' + key.v) : null;
+				if (k === active) return;
+				if (active) {
+					var parts = active.split(':');
+					Array.prototype.slice.call(root.querySelectorAll('.mushaf-seg[data-surah="' + parts[0] + '"][data-verse="' + parts[1] + '"]')).forEach(function (el) { el.classList.remove('mushaf-seg-active'); });
 				}
-			});
-		});
-	}
-
-	function applyLayoutFont(on)
-	{
-		layoutLines.forEach(function (el) {
-			if (on && window.QcfFont) {
-				QcfFont.apply(el, layoutPage);
-				el.classList.add('ayah-qcf');
-			} else {
-				if (window.QcfFont) QcfFont.clear(el);
-				el.classList.remove('ayah-qcf');
+				active = k;
+				if (key) {
+					Array.prototype.slice.call(root.querySelectorAll('.mushaf-seg[data-surah="' + key.s + '"][data-verse="' + key.v + '"]')).forEach(function (el) { el.classList.add('mushaf-seg-active'); });
+				}
 			}
-		});
-	}
-
-	function paintLayoutPlain()
-	{
-		applyLayoutFont(false);
-		fitAndRevealLayout();
-	}
-
-	function paintMushafLayout()
-	{
-		if (!mushafTajweedOn || !window.QcfFont || !QcfFont.supports()) {
-			paintLayoutPlain();
-			return;
-		}
-		applyLayoutFont(true);
-		// Two frames: one for the font/palette, one for the resulting layout,
-		// so the measurement sees the real glyph widths.
-		fitAndRevealLayout();
-	}
-
-	// The shared tajweed toggle calls this for every view. While the layout is
-	// hidden the next setLayoutMode() repaints it, so only react when visible.
-	function syncLayoutTajweed(on)
-	{
-		if (!layoutLines || !layoutOn) return;
-		if (!on || !window.QcfFont || !QcfFont.supports()) {
-			paintLayoutPlain();
-			return;
-		}
-		if (QcfFont.isLoaded(layoutPage)) paintMushafLayout();
-		else QcfFont.load(layoutPage).then(paintMushafLayout, paintLayoutPlain);
-	}
-
-	function setLayoutMode(on)
-	{
-		layoutOn = !!on;
-		// The early head script hides the table before first paint when the
-		// line layout is the default; from here the normal branches own it.
-		document.documentElement.classList.remove('mushaf-layout-pending');
-		if (hintEl) hintEl.textContent = layoutOn ? HINT_LAYOUT : HINT_TABLE;
-		if (layoutBtn) {
-			layoutBtn.classList.toggle('active', layoutOn);
-			layoutBtn.setAttribute('aria-pressed', layoutOn ? 'true' : 'false');
-		}
-		var FADE = 170;
-		// Reveal the printed lines: they stay invisible until the glyph font
-		// is painted and fitted; fitAndRevealLayout() then eases the opacity.
-		var showLines = function () {
-			if (!layoutView) return;
-			layoutView.style.opacity = '0';
-			layoutView.style.transition = 'opacity .18s ease';
-			layoutView.style.visibility = 'hidden';
-			layoutView.style.display = 'block';
-		};
-		var paint = function () {
-			// The tajweed button stays available here: turning it off swaps the
-			// lines to plain Uthmani text without leaving the line layout.
-			if (layoutTajweedBtn) layoutTajweedBtn.style.display = '';
-			if (mushafTajweedOn && window.QcfFont && QcfFont.supports()) {
-				if (QcfFont.isLoaded(layoutPage)) paintMushafLayout();
-				else QcfFont.load(layoutPage).then(paintMushafLayout, paintLayoutPlain);
-			} else {
-				// Normal font (or no colored-font support): plain lines, still fitted.
-				paintMushafLayout();
+			function keyOf(target) {
+				var el = target && target.closest ? target.closest('.mushaf-seg') : null;
+				if (!el) return null;
+				return { s: el.getAttribute('data-surah'), v: el.getAttribute('data-verse') };
 			}
-		};
-		if (layoutOn) {
-			if (layoutTranslationBtn) jQuery(layoutTranslationBtn).stop(true, true).fadeOut(FADE);
-			if (layoutTable) jQuery(layoutTable).stop(true, true).fadeOut(FADE, function () {
-				layoutTable.style.display = 'none';
-				showLines();
-				paint();
-			});
-			else { showLines(); paint(); }
-			return;
-		}
-		if (layoutTranslationBtn) jQuery(layoutTranslationBtn).stop(true, true).fadeIn(FADE);
-		if (layoutView) jQuery(layoutView).stop(true, true).fadeOut(FADE, function () {
-			layoutView.style.display = 'none';
-			if (layoutTable) {
-				layoutTable.style.display = '';
-				jQuery(layoutTable).stop(true, true).fadeIn(FADE);
-			}
-		});
-		else if (layoutTable) {
-			layoutTable.style.display = '';
-			jQuery(layoutTable).stop(true, true).fadeIn(FADE);
-		}
-	}
+			track.addEventListener('mouseover', function (e) { setActive(track, keyOf(e.target)); });
+			track.addEventListener('focusin', function (e) { setActive(track, keyOf(e.target)); });
+			track.addEventListener('mouseleave', function () { setActive(track, null); });
+			track.addEventListener('click', function () { setActive(track, null); });
+			window.addEventListener('blur', function () { setActive(track, null); });
+		})();
 
-	window.toggleMushafLayout = function () {
-		var on = !layoutOn;
-		setLayoutMode(on);
-		try { localStorage.setItem(LAYOUT_KEY, on ? '1' : '0'); } catch (e) {}
-	};
-
-	(function () {
-		var stored = null;
-		try { stored = localStorage.getItem(LAYOUT_KEY); } catch (e) {}
-		// The printed line layout is the default; only an explicit "off" wins.
-		if (stored !== '0') setLayoutMode(true);
-	})();
-
-	// Zooming the table also refits the printed lines, which are sized in px.
-	if (window.MushafZoom) {
-		MushafZoom.onChange(function () {
-			if (layoutOn) fitMushafLayout();
-		});
-	}
-
-	// A verse can be split over several printed lines, so hovering one
-	// segment lights up every segment of that same verse. The highlight is
-	// transient: it is dropped on pointer leave or on opening the verse modal,
-	// never stored anywhere.
-	(function () {
-		if (!layoutView) return;
-		var segs = Array.prototype.slice.call(layoutView.querySelectorAll('.mushaf-seg'));
-		var byVerse = Object.create(null);
-		var activeKey = null;
-
-		segs.forEach(function (el) {
-			var key = el.getAttribute('data-surah') + ':' + el.getAttribute('data-verse');
-			(byVerse[key] || (byVerse[key] = [])).push(el);
-		});
-
-		function setActive(key)
-		{
-			if (key === activeKey) return;
-			if (activeKey && byVerse[activeKey]) {
-				byVerse[activeKey].forEach(function (el) { el.classList.remove('mushaf-seg-active'); });
-			}
-			activeKey = key;
-			if (key && byVerse[key]) {
-				byVerse[key].forEach(function (el) { el.classList.add('mushaf-seg-active'); });
-			}
-		}
-
-		function keyOf(target)
-		{
-			var el = target && target.closest ? target.closest('.mushaf-seg') : null;
-			if (!el || !layoutView.contains(el)) return null;
-			return el.getAttribute('data-surah') + ':' + el.getAttribute('data-verse');
-		}
-
-		layoutView.addEventListener('mouseover', function (e) { setActive(keyOf(e.target)); });
-		layoutView.addEventListener('focusin', function (e) { setActive(keyOf(e.target)); });
-		layoutView.addEventListener('mouseleave', function () { setActive(null); });
-		// Tapping a segment opens the modal; clear the highlight so a touch
-		// device (where mouseleave may never fire) does not leave one behind.
-		layoutView.addEventListener('click', function () { setActive(null); });
-		window.addEventListener('blur', function () { setActive(null); });
-	})();
-
-	// Arriving from the verse page's "Mushaf" button (/page/<n>?v=<surah>:<verse>):
-	// centre that verse and paint a short-lived highlight in whichever view is
-	// active. Nothing is stored, so the highlight disappears on its own.
-	(function () {
-		var match = /[?&]v=(\d+):(\d+)/.exec(window.location.search);
-		if (!match) return;
-		var rowSel = '.mushaf-row[data-surah="' + match[1] + '"][data-verse="' + match[2] + '"]';
-		var segSel = '.mushaf-seg[data-surah="' + match[1] + '"][data-verse="' + match[2] + '"]';
-		var done = false;
-
-		function clearJump()
-		{
+		// Jump to ?v=surah:verse (initial load only). Polls until the target
+		// is actually laid out/visible (layout mode reveals after font fit),
+		// then scrolls + highlights in whichever view is active.
+		var jumpTarget = null;
+		(function () {
+			var match = /[?&]v=(\d+):(\d+)/.exec(window.location.search);
+			if (match) jumpTarget = { s: match[1], v: match[2] };
+		})();
+		function clearJump() {
 			document.querySelectorAll('.mushaf-seg-jump, .mushaf-row-jump').forEach(function (n) {
 				n.classList.remove('mushaf-seg-jump');
 				n.classList.remove('mushaf-row-jump');
 			});
 		}
-
-		function paintJump()
-		{
-			if (done) return true;
-			// The layout view stays hidden until its page font is painted and
-			// the lines are fitted; scrolling before then lands in the wrong
-			// place, so wait for the reveal.
-			if (layoutOn && layoutView.style.visibility !== 'visible') return false;
-			var el = layoutOn ? layoutView.querySelector(segSel) : layoutTable.querySelector(rowSel);
-			if (!el || el.getClientRects().length === 0) return false;
-
-			done = true;
-			var targets = (layoutOn ? layoutView : layoutTable).querySelectorAll(layoutOn ? segSel : rowSel);
-			targets.forEach(function (n) {
-				n.classList.add(layoutOn ? 'mushaf-seg-jump' : 'mushaf-row-jump');
-			});
-			el.scrollIntoView({ block: 'center', behavior: 'auto' });
-			window.setTimeout(clearJump, 4000);
+		function jumpEls() {
+			var pane = currentPane();
+			var layoutView = paneLayout(pane);
+			var layoutTable = paneTable(pane);
+			if (!jumpTarget) return null;
+			var rowSel = '.mushaf-row[data-surah="' + jumpTarget.s + '"][data-verse="' + jumpTarget.v + '"]';
+			var segSel = '.mushaf-seg[data-surah="' + jumpTarget.s + '"][data-verse="' + jumpTarget.v + '"]';
+			var layoutVisible = layoutOn && layoutView && layoutView.style.visibility === 'visible' && layoutView.getClientRects().length > 0;
+			var tableVisible = layoutTable && !layoutOn && layoutTable.getClientRects().length > 0;
+			if (layoutVisible) {
+				var segs = layoutView.querySelectorAll(segSel);
+				if (segs.length) return { els: Array.prototype.slice.call(segs), cls: 'mushaf-seg-jump' };
+			}
+			if (tableVisible) {
+				var rows = layoutTable.querySelectorAll(rowSel);
+				if (rows.length) return { els: Array.prototype.slice.call(rows), cls: 'mushaf-row-jump' };
+			}
+			// Layout still hidden but target exists: wait for reveal.
+			if (layoutOn && layoutView) {
+				var pending = layoutView.querySelectorAll(segSel);
+				if (pending.length) return { pending: true };
+			}
+			if (!layoutOn && layoutTable) {
+				var prow = layoutTable.querySelectorAll(rowSel);
+				if (prow.length) return { pending: true };
+			}
+			return null;
+		}
+		function tryJump() {
+			if (!jumpTarget) return true;
+			var found = jumpEls();
+			if (!found) return false;
+			if (found.pending) return false;
+			jumpTarget = null;
+			var doScroll = function () {
+				found.els.forEach(function (n) { n.classList.add(found.cls); });
+				try { found.els[0].scrollIntoView({ block: 'center', behavior: 'auto' }); } catch (e) {}
+				window.setTimeout(clearJump, 4000);
+			};
+			window.requestAnimationFrame(function () { window.requestAnimationFrame(doScroll); });
 			return true;
 		}
-
-		if (paintJump()) return;
-		var tries = 0;
-		var timer = window.setInterval(function () {
-			if (paintJump() || ++tries > 20) window.clearInterval(timer);
-		}, 150);
+		if (jumpTarget) {
+			if (!tryJump()) {
+				var tries = 0;
+				var timer = window.setInterval(function () {
+					tries++;
+					if (tryJump()) { window.clearInterval(timer); return; }
+					if (tries > 80) { // ~8s hard stop
+						window.clearInterval(timer);
+						jumpTarget = null;
+					}
+				}, 100);
+			}
+		}
+		window.addEventListener('resize', function () {
+			recenter(false);
+			if (!layoutOn) return;
+			if (layoutResizeTimer) window.clearTimeout(layoutResizeTimer);
+			layoutResizeTimer = window.setTimeout(fitMushafLayout, 150);
+		});
 	})();
-
-	window.addEventListener('resize', function () {
-		if (!layoutOn) return;
-		if (layoutResizeTimer) window.clearTimeout(layoutResizeTimer);
-		layoutResizeTimer = window.setTimeout(fitMushafLayout, 150);
-	});
 {% endblock scriptcontent %}
