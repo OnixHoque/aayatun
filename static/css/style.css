@@ -569,6 +569,7 @@ html.mushaf-layout-pending .mushaf-page-table { display: none; }
 .mushaf-layout .mushaf-seg {
 	font-family: inherit;
 	cursor: pointer;
+	position: relative;
 }
 
 .mushaf-layout .mushaf-plain,
@@ -585,9 +586,33 @@ html.mushaf-layout-pending .mushaf-page-table { display: none; }
 
 /* The glyph line box is tall (line-height 1.75), so a plain background bled
    into the lines above and below. Paint a centred band over ~55% of the line
-   instead, so it sits on the glyphs with minimal overlap. `-jump` is the
-   transient highlight used when arriving from the verse page. */
-.mushaf-layout .mushaf-seg-active,
+   instead, so it sits on the glyphs with minimal overlap. */
+.mushaf-layout .mushaf-seg-active {
+	background-image: linear-gradient(rgba(59, 142, 255, .16), rgba(59, 142, 255, .16));
+	background-repeat: no-repeat;
+	background-position: center;
+	background-size: 100% 55%;
+	border-radius: 3px;
+}
+
+html.dark-theme .mushaf-layout .mushaf-seg-active {
+	background-image: linear-gradient(rgba(156, 196, 255, .22), rgba(156, 196, 255, .22));
+}
+
+/* Arrival cue when a page opens at a verse (?v=): a steady highlight for a
+   few seconds, then it fades away. It is the same band the hover highlight
+   paints in layout mode and never a pulse, and the row itself is never
+   tinted, so nothing looks "selected" once the cue is gone. */
+.mushaf-row-jump .mushaf-ayah {
+	border-radius: 4px;
+	background-color: rgba(59, 142, 255, .16);
+	transition: background-color .45s ease;
+}
+
+html.dark-theme .mushaf-row-jump .mushaf-ayah {
+	background-color: rgba(156, 196, 255, .22);
+}
+
 .mushaf-layout .mushaf-seg-jump {
 	background-image: linear-gradient(rgba(59, 142, 255, .16), rgba(59, 142, 255, .16));
 	background-repeat: no-repeat;
@@ -596,19 +621,15 @@ html.mushaf-layout-pending .mushaf-page-table { display: none; }
 	border-radius: 3px;
 }
 
-html.dark-theme .mushaf-layout .mushaf-seg-active,
 html.dark-theme .mushaf-layout .mushaf-seg-jump {
 	background-image: linear-gradient(rgba(156, 196, 255, .22), rgba(156, 196, 255, .22));
 }
 
-/* Table mode target when arriving with ?v=<surah>:<verse>. */
-.mushaf-row-jump td {
-	background-color: rgba(59, 142, 255, .1) !important;
-	transition: background-color .4s ease;
-}
-
-html.dark-theme .mushaf-row-jump td {
-	background-color: rgba(156, 196, 255, .16) !important;
+/* Reduced motion: the cue is already steady, just drop the fade-out. */
+@media (prefers-reduced-motion: reduce) {
+	.mushaf-row-jump .mushaf-ayah {
+		transition: none;
+	}
 }
 
 /* Breathing room between the last line of a surah and the next banner. */

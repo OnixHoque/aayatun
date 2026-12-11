@@ -190,6 +190,7 @@
 		var raf = 0;
 		var pendingX = 0;
 		var animating = false;
+		var anchorTimer = 0;
 
 		function esc(s) {
 			return String(s == null ? '' : s)
@@ -477,6 +478,7 @@
 					fitMushafLayout();
 					var layoutView = paneLayout(currentPane());
 					if (layoutView) { layoutView.style.visibility = 'visible'; layoutView.style.opacity = '1'; }
+					scheduleAnchor();
 				});
 			});
 		}
@@ -511,6 +513,7 @@
 					fitMushafLayout(pane);
 					layoutView.style.visibility = 'visible';
 					layoutView.style.opacity = '1';
+					scheduleAnchor();
 				}); });
 			};
 			if (on) {
@@ -589,6 +592,7 @@
 			if (layoutBtn) { layoutBtn.classList.toggle('active', layoutOn); layoutBtn.setAttribute('aria-pressed', layoutOn ? 'true' : 'false'); }
 			showCurrentPaneMode();
 			applyModeToAllPanes();
+			scheduleAnchor();
 		}
 
 		window.toggleMushafLayout = function () {
@@ -605,6 +609,7 @@
 			if (credit) credit.style.display = on ? '' : 'none';
 			syncLayoutTajweed(on);
 			applyModeToAllPanes();
+			scheduleAnchor();
 		}
 
 		window.toggleTajweedFont = function () {
@@ -623,6 +628,7 @@
 			});
 			var btn = document.getElementById('translation-toggle-btn');
 			if (btn) { btn.classList.toggle('active', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
+			scheduleAnchor();
 		}
 		window.update_translation_visibility = function (e) {
 			var on = !jQuery(e).hasClass('active');
@@ -667,6 +673,49 @@
 			}
 		}
 
+		// A turn opens the new page at its first row, not at the top of the
+		// document (that would show the title, controls and overview) and not
+		// at the previous page's scroll offset.
+		function scrollToContentTop(pane, tries) {
+			pane = pane || currentPane();
+			if (!pane) return;
+			tries = tries | 0;
+			var layout = paneLayout(pane);
+			var table = paneTable(pane);
+			var el = null;
+			if (layoutOn && layout && layout.getClientRects().length) {
+				el = layout.firstElementChild;
+			} else if (table) {
+				el = table.querySelector('tr');
+			}
+			// A pane swapped in a moment ago (or still waiting for its fonts)
+			// is not measurable yet: the printed-line view is revealed two
+			// frames later and the page collapses to the viewport until then.
+			// Retry instead of measuring 0 and clamped-scrolling nowhere.
+			var pending = !el || !el.getBoundingClientRect().height;
+			if (!pending && layoutOn && layout && window.getComputedStyle(layout).visibility === 'hidden') pending = true;
+			if (pending) {
+				if (tries < 60) {
+					window.requestAnimationFrame(function () { scrollToContentTop(pane, tries + 1); });
+				}
+				return;
+			}
+			// Leave room for the floating page-title pill so it never sits on
+			// top of the first line.
+			var gap = 14;
+			var pill = document.querySelector('.page-sticky-title');
+			if (pill) gap = Math.max(gap, Math.round(pill.getBoundingClientRect().height) + 20);
+			var y0 = window.pageYOffset || document.documentElement.scrollTop || 0;
+			var top = el.getBoundingClientRect().top + y0;
+			var max = Math.max(0, (document.documentElement.scrollHeight || 0) - window.innerHeight);
+			var want = Math.min(max, Math.max(0, Math.round(top - gap)));
+			try {
+				window.scrollTo({ top: want, behavior: reduced ? 'auto' : 'smooth' });
+			} catch (e) {
+				window.scrollTo(0, want);
+			}
+		}
+
 		function finishCommit(d, dir, push) {
 			// The incoming pane already holds d and is painted (the drag just
 			// revealed it), so rotate the pane slots instead of re-rendering:
@@ -703,8 +752,9 @@
 			recenter(false);
 			track.classList.remove('mushaf-swipe-out');
 			animating = false;
-			window.scrollTo(0, 0);
+			scrollToContentTop(incoming);
 			clearJump();
+			scheduleAnchor();
 			if (push) {
 				try { history.pushState({ mushafPage: d.page }, '', pageUrl(d.page)); } catch (e) {}
 			}
@@ -739,7 +789,10 @@
 					paneNext.innerHTML = ''; paneNext.removeAttribute('data-page');
 					showNeighbours(); ensureNeighbours();
 					recenter(false); track.classList.remove('mushaf-swipe-out');
-					animating = false; window.scrollTo(0, 0); clearJump();
+					animating = false;
+					scrollToContentTop(paneCur);
+					clearJump();
+					scheduleAnchor();
 					if (push) { try { history.pushState({ mushafPage: d.page }, '', pageUrl(d.page)); } catch (e) {} }
 					recordRead();
 					if (window.hideLoading) window.hideLoading();
@@ -919,7 +972,7 @@
 
 		// Zoom refit
 		if (window.MushafZoom) {
-			MushafZoom.onChange(function () { if (layoutOn) fitMushafLayout(); });
+			MushafZoom.onChange(function () { if (layoutOn) fitMushafLayout(); scheduleAnchor(); });
 		}
 
 		// Segment hover highlight (delegated, survives pane re-renders).
@@ -952,13 +1005,121 @@
 			window.addEventListener('blur', function () { setActive(track, null); });
 		})();
 
+		// ---- daily Juz resume anchor ----
+		// The anchor is the furthest verse the reader has *paused* on for
+		// more than DWELL_MS. Flicking through a page is not reading; resting
+		// on the same screen for a few seconds is. The tracker ignores pages
+		// from another Juz and only moves forward, so this is safe to call.
+		var DWELL_MS = 4000;
+		var dwellTimer = 0;
+		var dwellKey = '';
+
+		function furthestVisibleVerse(pane) {
+			if (!pane) return null;
+			var layoutView = paneLayout(pane);
+			var layoutTable = paneTable(pane);
+			var els;
+			if (layoutOn && layoutView && layoutView.getClientRects().length) {
+				els = layoutView.querySelectorAll('.mushaf-seg[data-verse]');
+			} else if (layoutTable && layoutTable.getClientRects().length) {
+				els = layoutTable.querySelectorAll('.mushaf-row[data-verse]');
+			} else {
+				return null;
+			}
+			if (!els.length) return null;
+			// The bottom-most verse on screen is where the reading has got
+			// to. Using the top verse instead stalls on pages that fit in one
+			// screen, where scrolling never changes it.
+			var bottom = window.innerHeight || document.documentElement.clientHeight || 0;
+			var last = null;
+			for (var i = 0; i < els.length; i++) {
+				var r = els[i].getBoundingClientRect();
+				if (!r.height) continue;
+				if (r.top < bottom) last = els[i];
+			}
+			if (!last) last = els[0];
+			// Store the first segment of that verse, not whichever piece
+			// happened to be lowest: a verse split over several lines is
+			// restored from the same element the resume jump looks up.
+			var vs = last.getAttribute('data-surah') + ':' + last.getAttribute('data-verse');
+			var first = last;
+			for (var j = 0; j < els.length; j++) {
+				if (els[j].getAttribute('data-surah') + ':' + els[j].getAttribute('data-verse') === vs) {
+					first = els[j];
+					break;
+				}
+			}
+			return {
+				s: last.getAttribute('data-surah'),
+				v: last.getAttribute('data-verse'),
+				el: first
+			};
+		}
+		function anchorTarget() {
+			if (!window.AayatunJuz || typeof window.AayatunJuz.rememberVerse !== 'function') return null;
+			var pane = currentPane();
+			if (!pane || !pane.getAttribute('data-page')) return null;
+			var page = parseInt(pane.getAttribute('data-page'), 10) || (currentData && currentData.page) || 0;
+			var av = furthestVisibleVerse(pane);
+			if (!page || !av) return null;
+			return { page: page, s: av.s, v: av.v, el: av.el };
+		}
+		function cancelDwell() {
+			if (dwellTimer) { window.clearTimeout(dwellTimer); dwellTimer = 0; }
+			if (anchorTimer) { window.clearTimeout(anchorTimer); anchorTimer = 0; }
+			dwellKey = '';
+		}
+		function sampleDwell() {
+			var t = anchorTarget();
+			if (!t) return;
+			var key = t.page + '|' + t.s + ':' + t.v;
+			if (key === dwellKey) return; // same screen: let the pause run
+			dwellKey = key;
+			if (dwellTimer) window.clearTimeout(dwellTimer);
+			dwellTimer = window.setTimeout(commitDwell, DWELL_MS);
+		}
+		function commitDwell() {
+			dwellTimer = 0;
+			if (document.hidden) return;
+			var t = anchorTarget();
+			if (!t) return;
+			if ((t.page + '|' + t.s + ':' + t.v) !== dwellKey) return;
+			var y = 0;
+			try { y = Math.round(t.el.getBoundingClientRect().top); } catch (e) {}
+			try { window.AayatunJuz.rememberVerse(t.page, t.s, t.v, y); } catch (e) {}
+		}
+		function scheduleAnchor() {
+			if (anchorTimer) window.clearTimeout(anchorTimer);
+			anchorTimer = window.setTimeout(function () { anchorTimer = 0; sampleDwell(); }, 140);
+		}
+		window.addEventListener('scroll', scheduleAnchor, { passive: true });
+		window.addEventListener('pagehide', cancelDwell);
+		document.addEventListener('visibilitychange', function () {
+			// A hidden tab is not reading time: drop the pending pause, and
+			// start a fresh one when the reader comes back.
+			cancelDwell();
+			if (!document.hidden) scheduleAnchor();
+		});
+
 		// Jump to ?v=surah:verse (initial load only). Polls until the target
 		// is actually laid out/visible (layout mode reveals after font fit),
-		// then scrolls + highlights in whichever view is active.
+		// then pulses it for 4 s in whichever view is active. The daily Juz
+		// card's ?resume=surah:verse&y=<offset> restores the exact pause —
+		// same verse at the same on-screen offset — with no highlight at all.
 		var jumpTarget = null;
+		var jumpRestore = false;
+		var jumpOffset = null;
 		(function () {
-			var match = /[?&]v=(\d+):(\d+)/.exec(window.location.search);
-			if (match) jumpTarget = { s: match[1], v: match[2] };
+			var quiet = /[?&]resume=(\d+):(\d+)/.exec(window.location.search);
+			var match = quiet || /[?&]v=(\d+):(\d+)/.exec(window.location.search);
+			if (match) {
+				jumpTarget = { s: match[1], v: match[2] };
+				jumpRestore = !!quiet;
+				if (quiet) {
+					var off = /[?&]y=(-?\d+)/.exec(window.location.search);
+					if (off) jumpOffset = parseInt(off[1], 10);
+				}
+			}
 		})();
 		function clearJump() {
 			document.querySelectorAll('.mushaf-seg-jump, .mushaf-row-jump').forEach(function (n) {
@@ -1001,6 +1162,21 @@
 			if (found.pending) return false;
 			jumpTarget = null;
 			var doScroll = function () {
+				if (jumpRestore) {
+					// Resume restores the pause exactly: the same verse at the
+					// same offset from the top of the screen, and no cue.
+					if (jumpOffset != null) {
+						var y0 = window.pageYOffset || document.documentElement.scrollTop || 0;
+						var top = found.els[0].getBoundingClientRect().top + y0;
+						var max = Math.max(0,
+							(document.documentElement.scrollHeight || 0) - window.innerHeight);
+						var want = Math.round(top - jumpOffset);
+						window.scrollTo(0, Math.min(max, Math.max(0, want)));
+					} else {
+						try { found.els[0].scrollIntoView({ block: 'end', behavior: 'auto' }); } catch (e) {}
+					}
+					return;
+				}
 				found.els.forEach(function (n) { n.classList.add(found.cls); });
 				try { found.els[0].scrollIntoView({ block: 'center', behavior: 'auto' }); } catch (e) {}
 				window.setTimeout(clearJump, 4000);
@@ -1026,6 +1202,7 @@
 			if (!layoutOn) return;
 			if (layoutResizeTimer) window.clearTimeout(layoutResizeTimer);
 			layoutResizeTimer = window.setTimeout(fitMushafLayout, 150);
+			scheduleAnchor();
 		});
 	})();
 {% endblock scriptcontent %}

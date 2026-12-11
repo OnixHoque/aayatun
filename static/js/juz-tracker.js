@@ -13,11 +13,15 @@
  * Gregorian->Hijri approximation is used (may differ by ~0-1 day).
  *
  * Only the current Islamic day is kept:
- *   localStorage['aayatun_juz_day_v1'] = { d: 14471203, b: 1 }
+ *   localStorage['aayatun_juz_day_v1'] = { d: 14471203, b: 1, p: 44, v: '2:20' }
  *     d = Islamic day key as Hijri YYYYMMDD
  *     b = bitfield, bit 0 = the Juz's first page, bit 22 = its 23rd page
+ *     p = furthest printed page reached today (optional)
+ *     v = first verse at the top of that page, as "surah:verse" (optional)
  * A state from another day is deleted on first read. The Juz number and
- * page count are derived, never stored.
+ * page count are derived, never stored. The p/v anchor only moves forward
+ * and only exists once the reader actually opens a page of today's Juz, so
+ * a plain /page/<n> visit never invents one.
  *
  * The mushaf page renders <meta name="aayatun-page-juz" content="juz|pos|total">
  * so this script knows where the page sits inside its Juz.
@@ -312,8 +316,50 @@
 		try { localStorage.removeItem(KEY); } catch (e) {}
 	}
 
-	// Returns { d, b } only when the stored date is today; anything older is
-	// removed so only the current day's progress survives.
+	function verseKey(surah, verse)
+	{
+		var s = parseInt(surah, 10);
+		var v = parseInt(verse, 10);
+		if (!(s >= 1 && s <= 114) || !(v >= 1)) return '';
+		return s + ':' + v;
+	}
+
+	function validVerseKey(v)
+	{
+		return /^\d{1,3}:\d{1,3}$/.test(String(v == null ? '' : v));
+	}
+
+	// Canonical mushaf order is (surah, verse), so lexicographic comparison
+	// on the parsed pair says whether a verse lies further into the Quran.
+	function verseAfter(current, surah, verse)
+	{
+		if (!validVerseKey(current)) return true;
+		var p = String(current).split(':');
+		var cs = parseInt(p[0], 10), cv = parseInt(p[1], 10);
+		var s = parseInt(surah, 10), v = parseInt(verse, 10);
+		if (!(s >= 1 && s <= 114) || !(v >= 1)) return false;
+		if (s !== cs) return s > cs;
+		return v > cv;
+	}
+
+	function validPageNo(p)
+	{
+		p = parseInt(p, 10);
+		return (p >= 1 && p <= 604) ? p : 0;
+	}
+
+	// Where the anchor sat on screen (px from the top of the viewport) when
+	// the reader paused, so resume can restore that exact view. Anything
+	// wild is dropped and resume falls back to the verse alone.
+	function validOffset(y)
+	{
+		y = parseInt(y, 10);
+		if (y !== y || y < -10000 || y > 20000) return null;
+		return y;
+	}
+
+	// Returns { d, b, p, v, y } only when the stored date is today; anything
+	// older is removed so only the current day's progress survives.
 	function readState()
 	{
 		var raw = null;
@@ -327,14 +373,24 @@
 			clearState();
 			return null;
 		}
-		return { d: s.d, b: s.b | 0 };
+		return {
+			d: s.d, b: s.b | 0,
+			p: validPageNo(s.p),
+			v: validVerseKey(s.v) ? String(s.v) : '',
+			y: validOffset(s.y)
+		};
 	}
 
-	function writeState(b)
+	function writeState(state)
 	{
-		try {
-			localStorage.setItem(KEY, JSON.stringify({ d: todayInt(), b: b | 0 }));
-		} catch (e) {}
+		var out = { d: todayInt(), b: (state && state.b) | 0 };
+		var p = validPageNo(state && state.p);
+		var v = validVerseKey(state && state.v) ? String(state.v) : '';
+		var y = state ? validOffset(state.y) : null;
+		if (p) out.p = p;
+		if (v) out.v = v;
+		if (p && v && y != null) out.y = y;
+		try { localStorage.setItem(KEY, JSON.stringify(out)); } catch (e) {}
 	}
 
 	function countBits(b, total)
@@ -396,7 +452,7 @@
 		var bit = 1 << (pos - 1);
 		if (!(state.b & bit)) {
 			state.b = (state.b | bit) | 0;
-			writeState(state.b);
+			writeState(state);
 		}
 		recordHistory(state.d || todayInt(), countBits(state.b, total), total);
 		return state;
@@ -449,7 +505,8 @@
 
 		if (activating) {
 			if (!state) {
-				writeState(1); // page 1
+				state = { b: 1 }; // page 1
+				writeState(state);
 				recordHistory(todayInt(), 1, pj.pages);
 			} else {
 				markPage(state, 1, pj.pages);
@@ -458,6 +515,50 @@
 		}
 		if (!state) return;
 		markPage(state, pj.page, pj.pages);
+	}
+
+	// The mushaf page calls this after the reader has rested on a screen for
+	// a few seconds (a dwell, i.e. they actually read it), with the furthest
+	// verse on screen and where it sat. Only today's Juz session listens, and
+	// the anchor only moves forward (furthest page first, then furthest verse
+	// on that page), so re-reading never rewinds it.
+	function rememberVerse(page, surah, verse, offset)
+	{
+		page = validPageNo(page);
+		var key = verseKey(surah, verse);
+		if (!page || !key) return;
+
+		var pj = pageJuz();
+		if (!pj || pj.juz !== todayJuz()) return;
+		// Derive the Juz's first page from this page's position, so the
+		// tracker needs no page table on the mushaf page.
+		var start = page - pj.page + 1;
+		if (start < 1) return;
+
+		var state = readState();
+		if (!state) return; // no session started from today's card
+
+		var y = validOffset(offset);
+		var wasPage = state.p | 0;
+		var wasKey = state.v || '';
+		if (wasPage > page) return;
+		if (wasPage === page && wasKey) {
+			if (wasKey === key) {
+				// The same verse paused on again: keep it and refresh where
+				// it sat, so resume lands on the latest pause.
+				if (y != null && y !== state.y) {
+					state.y = y;
+					writeState(state);
+				}
+				return;
+			}
+			if (!verseAfter(wasKey, surah, verse)) return;
+		}
+
+		state.p = page;
+		state.v = key;
+		state.y = y;
+		writeState(state);
 	}
 
 	function setRing(bar, text, k, total)
@@ -533,7 +634,7 @@
 		if (!state) {
 			if (title) title.textContent = 'Start reading Juz ' + n + ' today';
 			if (sub) sub.innerHTML = 'Just 4 pages after each of the 5 daily prayers — and you’ll complete a Juz! <strong>Tap to begin.</strong>';
-			href = origin + '/page/' + start + '?juz=' + n + '&day=' + todayInt();
+			href = resumeHref({ start: start, total: total, juz: n, key: todayInt(), state: null });
 			if (ring) ring.style.display = 'none';
 			if (bell) bell.style.display = '';
 			// if (done) done.style.display = 'none';
@@ -545,10 +646,9 @@
 				if (sub) sub.textContent = total + ' of ' + total + ' pages read — tap to revisit.';
 				href = origin + '/page/' + start;
 			} else {
-				var resume = firstUnread(state.b, total) || 1;
 				if (title) title.textContent = 'Great! You started Juz ' + n + ' today';
 				if (sub) sub.innerHTML = k + ' of ' + total + ' pages read — <strong>Tap to resume reading.</strong>';
-				href = origin + '/page/' + (start + resume - 1);
+				href = resumeHref({ start: start, total: total, juz: n, key: todayInt(), state: state });
 			}
 			if (ring) ring.style.display = 'grid';
 			if (bell) bell.style.display = 'none';
@@ -598,12 +698,26 @@
 	{
 		if (!info || !info.start) return '/';
 		var origin = window.location.origin || '';
+		var start = info.start;
+		var total = info.total || 0;
+		var juz = info.juz || 0;
+		var day = info.key || 0;
 		if (!info.state) {
-			return origin + '/page/' + info.start + '?juz=' + info.juz + '&day=' + info.key;
+			return origin + '/page/' + start + '?juz=' + juz + '&day=' + day;
 		}
-		var unread = firstUnread(info.state.b, info.total);
-		if (!unread) return origin + '/page/' + info.start;
-		return origin + '/page/' + (info.start + unread - 1);
+		// Resume at the furthest point reached today, quietly: the same verse
+		// at the same on-screen offset, with no highlight.
+		var p = validPageNo(info.state.p);
+		var v = info.state.v;
+		if (p && total && p >= start && p < start + total && validVerseKey(v)) {
+			var url = origin + '/page/' + p + '?juz=' + juz + '&day=' + day + '&resume=' + v;
+			var y = validOffset(info.state.y);
+			if (y != null) url += '&y=' + y;
+			return url;
+		}
+		var unread = firstUnread(info.state.b, total);
+		if (!unread) return origin + '/page/' + start;
+		return origin + '/page/' + (start + unread - 1);
 	}
 
 	function infoForKey(dayKey)
@@ -651,7 +765,10 @@
 		recentDayInfos: recentDayInfos,
 		// The mushaf page turns client-side, so it calls this after updating
 		// its <meta name="aayatun-page-juz"> instead of reloading.
-		trackPage: trackPage
+		trackPage: trackPage,
+		// Similarly, the mushaf page reports the first verse at the top of
+		// the screen so the day's card can resume exactly there.
+		rememberVerse: rememberVerse
 	};
 
 	function init()

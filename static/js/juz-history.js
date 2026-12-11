@@ -235,6 +235,16 @@
 		syncFooterWidth();
 		scrollHeatToEnd();
 		window.addEventListener('resize', syncFooterWidth);
+		// The card must not keep a stale resume row after the reader comes
+		// back from the mushaf page, switches back to this tab, or another
+		// tab moves the day's anchor.
+		window.addEventListener('pageshow', renderAction);
+		document.addEventListener('visibilitychange', function () {
+			if (!document.hidden) renderAction();
+		});
+		window.addEventListener('storage', function (evt) {
+			if (!evt.key || evt.key === 'aayatun_juz_day_v1') renderAction();
+		});
 	}
 
 	if (document.readyState === 'loading') {
