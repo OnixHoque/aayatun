@@ -446,6 +446,12 @@ body.mushaf-page-body {
 	overscroll-behavior-x: none;
 }
 
+/* Chrome/Android only suppresses its edge back/forward gesture when the
+   horizontal overscroll lock is on the document's scrolling element. */
+html.mushaf-page-root {
+	overscroll-behavior-x: none;
+}
+
 /* 3-pane live-preview track: [prev | current | next]. The track slides while
    the finger moves so the neighbour page is visible during the drag. */
 .mushaf-viewport {

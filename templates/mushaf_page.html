@@ -177,6 +177,7 @@
 		var paneNext = track ? track.querySelector('[data-pane="next"]') : null;
 		if (!area || !viewport || !track || !paneCur) return;
 		document.body.classList.add('mushaf-page-body');
+		document.documentElement.classList.add('mushaf-page-root');
 
 		var pageCache = {};
 		var pageInflight = {};
@@ -204,6 +205,7 @@
 		}
 		function recenter(animate) {
 			setTrackX(baseX(), animate);
+			track.classList.remove('mushaf-swiping');
 			// Only the centre pane is on screen, so keep the neighbour copies
 			// out of the accessibility tree.
 			[panePrev, paneCur, paneNext].forEach(function (p) {
@@ -845,6 +847,13 @@
 		window.addEventListener('pointermove', onPointerMove, { passive: false });
 		window.addEventListener('pointerup', onPointerUp);
 		window.addEventListener('pointercancel', onPointerCancel);
+		// A live text selection turns the next mousedown inside the swipe
+		// surface into a native text drag (Firefox and Safari both do this),
+		// which fires pointercancel on the first move and makes the swipe
+		// snap back. A quick swipe leaves a selection behind, so without this
+		// only the first gesture on a page ever worked. The panes are a swipe
+		// surface, so they must never start a native drag.
+		track.addEventListener('dragstart', function (e) { e.preventDefault(); }, true);
 		document.addEventListener('keydown', function (e) {
 			if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
 			if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
