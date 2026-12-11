@@ -673,50 +673,89 @@
 			}
 		}
 
-		// A turn opens the new page at its first row, not at the top of the
-		// document (that would show the title, controls and overview) and not
-		// at the previous page's scroll offset.
-		function scrollToContentTop(pane, tries) {
+		// ---- where a committed turn lands ----
+		// The gap under the floating page-title pill, so the first line is
+		// never hidden behind it.
+		function contentGap() {
+			var gap = 14;
+			var pill = document.querySelector('.page-sticky-title');
+			if (pill) gap = Math.max(gap, Math.round(pill.getBoundingClientRect().height) + 20);
+			return gap;
+		}
+		function firstContentRow(pane) {
+			pane = pane || currentPane();
+			var layout = paneLayout(pane);
+			var table = paneTable(pane);
+			if (layoutOn && layout && layout.getClientRects().length) return layout.firstElementChild;
+			return table ? table.querySelector('tr') : null;
+		}
+		function lastContentRow(pane) {
+			pane = pane || currentPane();
+			var layout = paneLayout(pane);
+			var table = paneTable(pane);
+			if (layoutOn && layout && layout.getClientRects().length) {
+				var lines = layout.querySelectorAll('.mushaf-line');
+				return lines.length ? lines[lines.length - 1] : layout.lastElementChild;
+			}
+			if (!table) return null;
+			var rows = table.querySelectorAll('tr');
+			return rows.length ? rows[rows.length - 1] : null;
+		}
+		// True once the reader has scrolled past the first content row (its
+		// top reached the pill line), i.e. the page is no longer at its start.
+		function pastFirstRow(pane) {
+			var el = firstContentRow(pane);
+			return !!el && el.getBoundingClientRect().top < contentGap();
+		}
+		// Scrolls the turned-to pane to its first or last content row. A pane
+		// swapped in a moment ago (or still waiting for its fonts) is not
+		// measurable yet: the printed-line view is revealed two frames later
+		// and the page collapses to the viewport until then. Retry instead of
+		// measuring 0 and clamped-scrolling nowhere.
+		function scrollToContentEdge(pane, atBottom, tries) {
 			pane = pane || currentPane();
 			if (!pane) return;
 			tries = tries | 0;
 			var layout = paneLayout(pane);
-			var table = paneTable(pane);
-			var el = null;
-			if (layoutOn && layout && layout.getClientRects().length) {
-				el = layout.firstElementChild;
-			} else if (table) {
-				el = table.querySelector('tr');
-			}
-			// A pane swapped in a moment ago (or still waiting for its fonts)
-			// is not measurable yet: the printed-line view is revealed two
-			// frames later and the page collapses to the viewport until then.
-			// Retry instead of measuring 0 and clamped-scrolling nowhere.
-			var pending = !el || !el.getBoundingClientRect().height;
-			if (!pending && layoutOn && layout && window.getComputedStyle(layout).visibility === 'hidden') pending = true;
-			if (pending) {
+			var el = atBottom ? lastContentRow(pane) : firstContentRow(pane);
+			var hidden = layoutOn && layout && window.getComputedStyle(layout).visibility === 'hidden';
+			if (!el || hidden || !el.getBoundingClientRect().height) {
 				if (tries < 60) {
-					window.requestAnimationFrame(function () { scrollToContentTop(pane, tries + 1); });
+					window.requestAnimationFrame(function () { scrollToContentEdge(pane, atBottom, tries + 1); });
 				}
 				return;
 			}
-			// Leave room for the floating page-title pill so it never sits on
-			// top of the first line.
-			var gap = 14;
-			var pill = document.querySelector('.page-sticky-title');
-			if (pill) gap = Math.max(gap, Math.round(pill.getBoundingClientRect().height) + 20);
 			var y0 = window.pageYOffset || document.documentElement.scrollTop || 0;
-			var top = el.getBoundingClientRect().top + y0;
 			var max = Math.max(0, (document.documentElement.scrollHeight || 0) - window.innerHeight);
-			var want = Math.min(max, Math.max(0, Math.round(top - gap)));
+			var want;
+			if (atBottom) {
+				// Land at the end of the previous page: its last row sits just
+				// above the bottom edge of the screen.
+				var bottom = el.getBoundingClientRect().bottom + y0;
+				want = Math.min(max, Math.max(0, Math.round(bottom - window.innerHeight + 24)));
+			} else {
+				var top = el.getBoundingClientRect().top + y0;
+				want = Math.min(max, Math.max(0, Math.round(top - contentGap())));
+			}
 			try {
 				window.scrollTo({ top: want, behavior: reduced ? 'auto' : 'smooth' });
 			} catch (e) {
 				window.scrollTo(0, want);
 			}
 		}
+		// A forward turn opens the new page at its first row, but only when the
+		// reader had already scrolled past it; from the top of the page the
+		// scroll is left alone. A backward turn from mid-page lands on the last
+		// row, the way a page turned back ends at its bottom.
+		function landAfterTurn(pane, dir, wasPast) {
+			if (!wasPast) return;
+			scrollToContentEdge(pane, dir === 'prev');
+		}
 
 		function finishCommit(d, dir, push) {
+			// Read the outgoing page's scroll position before the swap, so the
+			// landing decision is based on where the reader was.
+			var wasPast = pastFirstRow(paneCur);
 			// The incoming pane already holds d and is painted (the drag just
 			// revealed it), so rotate the pane slots instead of re-rendering:
 			// the incoming pane becomes the centre and the opposite neighbour
@@ -752,7 +791,7 @@
 			recenter(false);
 			track.classList.remove('mushaf-swipe-out');
 			animating = false;
-			scrollToContentTop(incoming);
+			landAfterTurn(incoming, dir, wasPast);
 			clearJump();
 			scheduleAnchor();
 			if (push) {
@@ -781,6 +820,7 @@
 				if (targetPane && targetPane.getAttribute('data-page') !== String(d.page)) { renderPane(targetPane, d); paintPane(targetPane, d); }
 				if (reduced || !slideDir || !targetPane) {
 					// Non-adjacent (e.g. far popstate): swap in place.
+					var wasPast = pastFirstRow(paneCur);
 					renderPane(paneCur, d);
 					syncChrome(d);
 					showCurrentPaneMode();
@@ -790,7 +830,7 @@
 					showNeighbours(); ensureNeighbours();
 					recenter(false); track.classList.remove('mushaf-swipe-out');
 					animating = false;
-					scrollToContentTop(paneCur);
+					landAfterTurn(paneCur, slideDir, wasPast);
 					clearJump();
 					scheduleAnchor();
 					if (push) { try { history.pushState({ mushafPage: d.page }, '', pageUrl(d.page)); } catch (e) {} }
@@ -1164,17 +1204,28 @@
 			var doScroll = function () {
 				if (jumpRestore) {
 					// Resume restores the pause exactly: the same verse at the
-					// same offset from the top of the screen, and no cue.
-					if (jumpOffset != null) {
-						var y0 = window.pageYOffset || document.documentElement.scrollTop || 0;
-						var top = found.els[0].getBoundingClientRect().top + y0;
-						var max = Math.max(0,
-							(document.documentElement.scrollHeight || 0) - window.innerHeight);
-						var want = Math.round(top - jumpOffset);
-						window.scrollTo(0, Math.min(max, Math.max(0, want)));
-					} else {
-						try { found.els[0].scrollIntoView({ block: 'end', behavior: 'auto' }); } catch (e) {}
-					}
+					// same offset from the top of the screen, and no cue. The
+					// page is shown from its top first, then it glides down to
+					// that spot instead of snapping there (reduced motion keeps
+					// the instant jump).
+					var glide = function () {
+						if (jumpOffset != null) {
+							var y0 = window.pageYOffset || document.documentElement.scrollTop || 0;
+							var top = found.els[0].getBoundingClientRect().top + y0;
+							var max = Math.max(0,
+								(document.documentElement.scrollHeight || 0) - window.innerHeight);
+							var want = Math.min(max, Math.max(0, Math.round(top - jumpOffset)));
+							try {
+								window.scrollTo({ top: want, behavior: reduced ? 'auto' : 'smooth' });
+							} catch (e) {
+								window.scrollTo(0, want);
+							}
+						} else {
+							try { found.els[0].scrollIntoView({ block: 'end', behavior: reduced ? 'auto' : 'smooth' }); } catch (e) {}
+						}
+					};
+					if (reduced) glide();
+					else window.setTimeout(glide, 250);
 					return;
 				}
 				found.els.forEach(function (n) { n.classList.add(found.cls); });
