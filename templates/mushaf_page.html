@@ -115,8 +115,7 @@
 					<tbody class="mushaf-surah-group" data-surah="{{ g.surah }}">
 					{% if g.start %}
 						<tr class="mushaf-surah-head">
-							<td></td>
-							<td>
+							<td colspan="2">
 								<div class="mushaf-surah-name">{{ g.name }}</div>
 								{% if g.bismillah %}
 								<div class="mushaf-bismillah">&#xFDFD;</div>
@@ -287,7 +286,7 @@
 			(d.groups || []).forEach(function (g) {
 				html += '<tbody class="mushaf-surah-group" data-surah="' + esc(g.surah) + '">';
 				if (g.start) {
-					html += '<tr class="mushaf-surah-head"><td></td><td><div class="mushaf-surah-name">' + esc(g.name) + '</div>';
+					html += '<tr class="mushaf-surah-head"><td colspan="2"><div class="mushaf-surah-name">' + esc(g.name) + '</div>';
 					if (g.bismillah) html += '<div class="mushaf-bismillah">&#xFDFD;</div>';
 					html += '</td></tr>';
 				}
