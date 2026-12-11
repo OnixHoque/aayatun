@@ -1,6 +1,6 @@
 importScripts('/static/meaning/js/service-worker.js');
 
-const CACHE_NAME = 'aayatun-v284';
+const CACHE_NAME = 'aayatun-v285';
 
 // Prayer Time's sunrise/sunset/midnight pills use Material Symbols. The CSS
 // is precached with the shell, and install then caches every font file it

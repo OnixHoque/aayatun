@@ -2211,6 +2211,10 @@
 
 	if (viewport) {
 		viewport.addEventListener('pointerdown', onDown);
+		// A live selection must never turn a swipe into a native text drag:
+		// dragstart cancels the pointer stream and the verse stops halfway
+		// (the reel is user-select:none, this is the belt-and-braces guard).
+		viewport.addEventListener('dragstart', function (e) { e.preventDefault(); }, true);
 		window.addEventListener('pointermove', onMove, { passive: false });
 		window.addEventListener('pointerup', onUp);
 		window.addEventListener('pointercancel', onUp);

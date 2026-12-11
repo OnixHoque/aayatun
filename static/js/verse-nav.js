@@ -1199,6 +1199,12 @@
 		if (ayahViewport) {
 			ayahViewport.addEventListener('pointerdown', onPointerDown);
 			transViewport.addEventListener('pointerdown', onPointerDown);
+			// A live text selection makes the next mousedown inside the swipe
+			// surface start a native text drag (Firefox/Safari), which fires
+			// pointercancel and snaps the swipe back. The viewports are
+			// user-select:none, but never let them start a drag either.
+			ayahViewport.addEventListener('dragstart', function (e) { e.preventDefault(); }, true);
+			transViewport.addEventListener('dragstart', function (e) { e.preventDefault(); }, true);
 			window.addEventListener('pointermove', onPointerMove, { passive: false });
 			window.addEventListener('pointerup', onPointerUp);
 			window.addEventListener('pointercancel', onPointerCancel);
