@@ -389,6 +389,29 @@
 			var v = paneLayout(pane);
 			return v ? Array.prototype.slice.call(v.querySelectorAll('.mushaf-line')) : [];
 		}
+		function paneData(pane) {
+			if (!pane) return null;
+			if (pane === paneCur) return currentData;
+			var page = parseInt(pane.getAttribute('data-page'), 10) || 0;
+			return page ? (pageCache[page] || null) : null;
+		}
+		// iOS WebKit can keep the old raster of the tall page table after the
+		// tajweed swap: the first rows stay in the previous face until
+		// something forces a repaint, which a page turn does. Rebuilding the
+		// table from the payload it already holds gives those rows fresh nodes
+		// and a new paint; the markup is identical, so nothing visibly changes,
+		// and a mushaf page is only a handful of rows.
+		function rebuildPaneTable(pane) {
+			var table = paneTable(pane);
+			var d = paneData(pane);
+			if (!table || !table.parentNode || !d) return false;
+			var holder = document.createElement('div');
+			holder.innerHTML = renderTable(d);
+			var fresh = holder.firstElementChild;
+			if (!fresh) return false;
+			table.parentNode.replaceChild(fresh, table);
+			return true;
+		}
 
 		function applyTajweedToPane(pane, on) {
 			var rows = Array.prototype.slice.call((pane || currentPane()).querySelectorAll('.mushaf-ayah[data-page]'));
@@ -525,7 +548,7 @@
 			}
 		}
 
-		function paintPane(pane, d) {
+		function paintPane(pane, d, refresh) {
 			if (!pane) return;
 			var layoutView = paneLayout(pane);
 			var layoutTable = paneTable(pane);
@@ -535,6 +558,7 @@
 				paintLayoutForPane(pane, pane === currentPane());
 			} else {
 				if (layoutView) { layoutView.style.display = 'none'; layoutView.style.visibility = 'hidden'; layoutView.style.opacity = '0'; }
+				if (refresh) { rebuildPaneTable(pane); layoutTable = paneTable(pane); }
 				if (layoutTable) layoutTable.style.display = '';
 				paintPaneTajweed(pane, mushafTajweedOn);
 			}
@@ -579,10 +603,10 @@
 			}
 		}
 
-		function applyModeToAllPanes() {
+		function applyModeToAllPanes(refresh) {
 			[panePrev, paneCur, paneNext].forEach(function (p) {
 				if (!p || !p.getAttribute('data-page')) return;
-				paintPane(p, null);
+				paintPane(p, null, refresh);
 			});
 		}
 
@@ -601,21 +625,23 @@
 			try { localStorage.setItem(LAYOUT_KEY, on ? '1' : '0'); } catch (e) {}
 		};
 
-		function showTajweed(on) {
+		function showTajweed(on, refresh) {
 			mushafTajweedOn = on;
 			var btn = document.getElementById('tajweed-toggle-btn');
 			var credit = document.getElementById('qcf-credit');
 			if (btn) { btn.classList.toggle('tajweed-on', on); btn.setAttribute('aria-pressed', on ? 'true' : 'false'); }
 			if (credit) credit.style.display = on ? '' : 'none';
 			syncLayoutTajweed(on);
-			applyModeToAllPanes();
+			applyModeToAllPanes(refresh);
 			scheduleAnchor();
 		}
 
 		window.toggleTajweedFont = function () {
 			var on = !mushafTajweedOn;
 			if (window.QcfFont) QcfFont.setOn(on);
-			showTajweed(on);
+			// A user switch rebuilds the table (see rebuildPaneTable): iOS
+			// WebKit otherwise keeps the old raster at the top of the page.
+			showTajweed(on, true);
 		};
 
 		function applyTranslation(on) {
