@@ -874,7 +874,12 @@ document.addEventListener('DOMContentLoaded', function () {
 
 	function jumpMode()
 	{
-		return $('#jumpmode').dropdown('get value');
+		var v = $('#jumpmode').dropdown('get value');
+		if (v) return v;
+		// The inline (non-selection) dropdown may not expose its value until the
+		// user interacts with it, so fall back to the pre-selected menu item.
+		var sel = document.querySelector('#jumpmode .menu .item.active.selected, #jumpmode .menu .item.selected, #jumpmode .menu .item.active');
+		return (sel && sel.getAttribute('data-value')) || 'verse';
 	}
 
 	function isJumpToPage()
